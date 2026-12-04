@@ -42,7 +42,7 @@ import {
 } from "./db-mappers";
 import { useTodayKey } from "./use-today";
 
-export type VellumicUser = { id: string; email: string };
+export type VellumicUser = { id: string; email: string; /** Display name from sign-up (may be empty). */ name: string };
 
 export type NewEvent = {
   title: string;
@@ -76,6 +76,8 @@ export type VellumicStore = {
   loadSampleData: () => Promise<void>;
   /** Permanently delete all of this user's tasks, logs, journal and archive items. */
   deleteAllData: () => Promise<boolean>;
+  /** Change the display name. */
+  updateName: (name: string) => Promise<boolean>;
 };
 
 type Loaded = {
@@ -186,7 +188,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         setLoadFailed(true);
         return;
       }
-      setData({ user: { id: auth.user.id, email: auth.user.email ?? "" }, ...rows });
+      const meta = (auth.user.user_metadata ?? {}) as { full_name?: string };
+      setData({ user: { id: auth.user.id, email: auth.user.email ?? "", name: (meta.full_name ?? "").trim() }, ...rows });
     })();
 
     const { data: sub } = sb().auth.onAuthStateChange((event) => {
@@ -371,6 +374,20 @@ export function DataProvider({ children }: { children: ReactNode }) {
     return true;
   }, [fail]);
 
+  const updateName = useCallback<VellumicStore["updateName"]>(
+    async (name) => {
+      const clean = name.trim().slice(0, 60);
+      const { error } = await sb().auth.updateUser({ data: { full_name: clean } });
+      if (error) {
+        fail("Could not update your name", error);
+        return false;
+      }
+      setData((d) => (d ? { ...d, user: { ...d.user, name: clean } } : d));
+      return true;
+    },
+    [fail],
+  );
+
   const loadSampleData = useCallback<VellumicStore["loadSampleData"]>(async () => {
     if (!data || !todayKey) return;
     const sample = makeMockData(todayKey);
@@ -427,9 +444,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
             saveJournalText,
             loadSampleData,
             deleteAllData,
+            updateName,
           }
         : null,
-    [data, todayKey, addEvent, moveEvent, updateEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, deleteAllData],
+    [data, todayKey, addEvent, moveEvent, updateEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, deleteAllData, updateName],
   );
 
   return (

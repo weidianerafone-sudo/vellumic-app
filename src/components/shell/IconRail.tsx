@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -13,6 +14,7 @@ import {
   LogOut,
   Search,
   Settings,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -48,21 +50,43 @@ function useSearchShortcut() {
 
 function useIsActive() {
   const pathname = usePathname();
-  return (href: string) =>
-    href === "/" ? pathname === "/" : pathname.startsWith(href);
+  return (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 }
 
-export function Logo({ className }: { className?: string }) {
+/** The Vellumic logo tile. */
+export function Logo({ className, size = 40 }: { className?: string; size?: number }) {
   return (
     <Link
       href="/"
       aria-label="Vellumic home"
       className={cn(
-        "grid size-10 place-items-center rounded-xl bg-brand text-lg font-extrabold text-on-brand shadow-[0_6px_16px_-4px_rgb(0_0_0/0.6)]",
+        "block shrink-0 overflow-hidden rounded-[28%] shadow-[0_8px_20px_-6px_rgb(0_0_0/0.55)] ring-1 ring-black/10 transition-transform hover:scale-105",
         className,
       )}
+      style={{ width: size, height: size }}
     >
-      V
+      <Image src="/logo.png" alt="Vellumic" width={size} height={size} priority className="size-full object-cover" />
+    </Link>
+  );
+}
+
+/** Desktop/tablet rail button. The current page is solid black (white in dark mode). */
+function RailLink({ href, label, icon: Icon, active }: NavItem & { active: boolean }) {
+  return (
+    <Link
+      href={href}
+      title={label}
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative grid size-11 place-items-center rounded-2xl transition-all duration-150",
+        active
+          ? "bg-brand text-on-brand shadow-[0_8px_18px_-8px_rgb(0_0_0/0.6)]"
+          : "text-muted hover:bg-brand-soft hover:text-ink",
+      )}
+    >
+      {active && <span aria-hidden className="absolute -left-[17px] h-6 w-1 rounded-r-full bg-brand" />}
+      <Icon className="size-[21px]" strokeWidth={active ? 2.5 : 1.9} />
     </Link>
   );
 }
@@ -77,45 +101,19 @@ export function IconRail() {
       className="hidden w-[76px] shrink-0 flex-col items-center gap-2 border-r border-line bg-surface py-5 md:flex"
     >
       <Logo className="mb-6" />
-      {NAV.map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          title={label}
-          aria-label={label}
-          aria-current={isActive(href) ? "page" : undefined}
-          className={cn(
-            "grid size-11 place-items-center rounded-full transition-colors",
-            isActive(href)
-              ? "bg-brand-soft text-brand"
-              : "text-ink/70 hover:bg-panel hover:text-ink",
-          )}
-        >
-          <Icon className="size-[21px]" strokeWidth={2} />
-        </Link>
+      {NAV.map((item) => (
+        <RailLink key={item.href} {...item} active={isActive(item.href)} />
       ))}
       <div className="mt-auto flex flex-col items-center gap-3">
         <ThemeToggleButton />
-        <Link
-          href="/settings"
-          title="Settings"
-          aria-label="Settings"
-          className={cn(
-            "grid size-11 place-items-center rounded-full transition-colors",
-            isActive("/settings")
-              ? "bg-brand-soft text-brand"
-              : "text-ink/70 hover:bg-panel hover:text-ink",
-          )}
-        >
-          <Settings className="size-[21px]" />
-        </Link>
+        <RailLink href="/settings" label="Settings" icon={Settings} active={isActive("/settings")} />
         <AccountMenu />
       </div>
     </nav>
   );
 }
 
-/** Avatar button with the signed-in email and a sign-out option. */
+/** Avatar button with the signed-in name, theme and sign-out. */
 export function AccountMenu({ placement = "right" }: { placement?: "right" | "top" }) {
   const user = useCurrentUser();
   const router = useRouter();
@@ -131,7 +129,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
     return () => document.removeEventListener("pointerdown", close);
   }, [open]);
 
-  const initial = (user?.email[0] ?? "?").toUpperCase();
+  const initial = ((user?.name || user?.email || "?")[0] ?? "?").toUpperCase();
 
   return (
     <div ref={ref} className="relative">
@@ -141,7 +139,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="grid size-10 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-sm font-bold text-white ring-2 ring-surface"
+        className="grid size-10 place-items-center rounded-full bg-brand text-sm font-bold text-on-brand ring-2 ring-surface transition-transform hover:scale-105"
       >
         {initial}
       </button>
@@ -149,19 +147,28 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
         <div
           role="menu"
           className={cn(
-            "absolute z-50 w-64 rounded-2xl border border-line bg-surface p-2 shadow-[0_16px_40px_-12px_rgb(17_24_39/0.3)]",
+            "absolute z-50 w-64 rounded-2xl border border-line bg-surface p-2 shadow-[0_16px_40px_-12px_rgb(0_0_0/0.3)] animate-in fade-in zoom-in-95",
             placement === "right" ? "bottom-0 left-full ml-3" : "bottom-full right-0 mb-3",
           )}
         >
           <div className="px-3 py-2">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Signed in as</p>
-            <p className="truncate text-sm font-semibold">{user?.email ?? "…"}</p>
+            <p className="truncate text-sm font-bold">{user?.name || "Your account"}</p>
+            <p className="truncate text-xs text-muted">{user?.email ?? "…"}</p>
           </div>
           <div className="px-3 pb-2 pt-1">
             <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Theme</p>
             <ThemePicker />
           </div>
           <div className="mx-2 my-1 h-px bg-line" />
+          <Link
+            href="/settings"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium hover:bg-panel"
+          >
+            <UserRound className="size-4 text-muted" />
+            Profile & settings
+          </Link>
           <button
             type="button"
             role="menuitem"
@@ -181,28 +188,32 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
   );
 }
 
-/** Bottom tab bar on phones. */
+/** Bottom tab bar on phones: the current page becomes a solid pill with its name. */
 export function MobileTabBar() {
   const isActive = useIsActive();
   return (
     <nav
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-30 flex h-16 items-center justify-around border-t border-line bg-surface/95 px-2 backdrop-blur md:hidden"
+      className="fixed inset-x-3 bottom-3 z-30 flex h-16 items-center justify-between gap-1 rounded-[28px] border border-line bg-surface/95 px-2 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.45)] backdrop-blur md:hidden"
     >
-      {NAV.filter((n) => n.mobile).map(({ href, label, icon: Icon }) => (
-        <Link
-          key={href}
-          href={href}
-          aria-current={isActive(href) ? "page" : undefined}
-          className={cn(
-            "flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[10.5px] font-semibold",
-            isActive(href) ? "text-brand" : "text-muted",
-          )}
-        >
-          <Icon className="size-5" />
-          {label}
-        </Link>
-      ))}
+      {NAV.filter((n) => n.mobile).map(({ href, label, icon: Icon }) => {
+        const active = isActive(href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-label={label}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all duration-200",
+              active ? "bg-brand px-4 text-on-brand" : "w-11 text-muted hover:text-ink",
+            )}
+          >
+            <Icon className="size-5 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
+            {active && <span>{label}</span>}
+          </Link>
+        );
+      })}
       <AccountMenu placement="top" />
     </nav>
   );

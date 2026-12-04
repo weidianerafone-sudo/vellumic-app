@@ -22,7 +22,7 @@
   --on-brand: #ffffff; /* text on top of the accent */
 
   /* Category colours used by event pills and dots */
-  --ev-work: #18181b;
+  --ev-work: #2563eb;
   --ev-personal: #16a34a;
   --ev-study: #f59e0b;
   --ev-health: #f43f5e;
@@ -47,7 +47,7 @@
   --brand-soft: #1f1f1f;
   --on-brand: #000000;
 
-  --ev-work: #71717a;
+  --ev-work: #3b82f6;
   --ev-personal: #16a34a;
   --ev-study: #d97706;
   --ev-health: #e11d48;
@@ -70,7 +70,7 @@
     --brand-soft: #1f1f1f;
     --on-brand: #000000;
 
-    --ev-work: #71717a;
+    --ev-work: #3b82f6;
     --ev-personal: #16a34a;
     --ev-study: #d97706;
     --ev-health: #e11d48;

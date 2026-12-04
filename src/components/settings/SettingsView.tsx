@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Database, Download, LoaderCircle, LogOut, Palette, Sparkles, Trash2, UserRound } from "lucide-react";
+import Link from "next/link";
+import { Check, Database, Download, LoaderCircle, LogOut, Palette, ShieldCheck, Sparkles, Trash2, UserRound } from "lucide-react";
 import { signOut, useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { Card, PageHeader, PageSkeleton, btnSecondary } from "@/components/shell/ui";
 import { ThemePicker } from "@/components/shell/ThemeControls";
@@ -11,6 +12,52 @@ export function SettingsView() {
   const store = useVellumicData();
   if (!store) return <PageSkeleton />;
   return <Settings store={store} />;
+}
+
+/** Edit the display name shown in greetings ("Hello, …"). */
+function NameForm({ current, onSave }: { current: string; onSave: (name: string) => Promise<boolean> }) {
+  const [name, setName] = useState(current);
+  const [state, setState] = useState<"idle" | "saving" | "saved">("idle");
+  const changed = name.trim() !== current && name.trim().length > 0;
+  return (
+    <form
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (!changed) return;
+        setState("saving");
+        const ok = await onSave(name);
+        setState(ok ? "saved" : "idle");
+      }}
+      className="mt-5 border-t border-line pt-5"
+    >
+      <label htmlFor="display-name" className="mb-1.5 block text-sm font-semibold">
+        Your name
+      </label>
+      <p className="mb-2 text-xs text-muted">Used to greet you on the Today page.</p>
+      <div className="flex gap-2">
+        <input
+          id="display-name"
+          value={name}
+          maxLength={60}
+          onChange={(e) => {
+            setName(e.target.value);
+            setState("idle");
+          }}
+          placeholder="e.g. Weidian"
+          className="h-10 flex-1 rounded-full border border-line bg-panel px-4 text-sm outline-none focus:border-brand focus:bg-surface"
+        />
+        <button
+          type="submit"
+          disabled={!changed || state === "saving"}
+          className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-40"
+        >
+          {state === "saving" && <LoaderCircle className="size-4 animate-spin" />}
+          {state === "saved" ? <Check className="size-4" /> : null}
+          {state === "saved" ? "Saved" : "Save"}
+        </button>
+      </div>
+    </form>
+  );
 }
 
 function Settings({ store }: { store: VellumicStore }) {
@@ -46,12 +93,12 @@ function Settings({ store }: { store: VellumicStore }) {
       <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 md:px-8">
         <Card title="Account" icon={UserRound}>
           <div className="flex flex-wrap items-center gap-3">
-            <div className="grid size-12 place-items-center rounded-full bg-gradient-to-br from-amber-300 to-orange-500 text-lg font-bold text-white">
-              {store.user.email[0]?.toUpperCase()}
+            <div className="grid size-12 place-items-center rounded-full bg-brand text-lg font-bold text-on-brand">
+              {(store.user.name || store.user.email)[0]?.toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Signed in as</p>
-              <p className="truncate font-semibold">{store.user.email}</p>
+              <p className="truncate font-bold">{store.user.name || "No name yet"}</p>
+              <p className="truncate text-sm text-muted">{store.user.email}</p>
             </div>
             <button
               type="button"
@@ -65,6 +112,7 @@ function Settings({ store }: { store: VellumicStore }) {
               <LogOut className="size-4" /> Sign out
             </button>
           </div>
+          <NameForm current={store.user.name} onSave={store.updateName} />
         </Card>
 
         <Card title="Appearance" icon={Palette}>
@@ -72,6 +120,16 @@ function Settings({ store }: { store: VellumicStore }) {
             Choose light or dark, or follow your device&apos;s setting. Saved on this device.
           </p>
           <ThemePicker size="md" />
+        </Card>
+
+        <Card title="Privacy" icon={ShieldCheck}>
+          <p className="text-sm text-muted">
+            Your entries are private to your account. Read how Vellumic handles your data, including the optional AI
+            features.
+          </p>
+          <Link href="/privacy" className={`${btnSecondary} mt-4`}>
+            <ShieldCheck className="size-4" /> Read the Privacy Policy
+          </Link>
         </Card>
 
         <Card title="Your data" icon={Database}>

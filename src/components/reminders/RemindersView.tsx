@@ -1,5 +1,6 @@
 "use client";
 
+import { timeRange } from "@/lib/time";
 import Link from "next/link";
 import { AlarmClock, BellRing, CalendarClock, Flame, Mail } from "lucide-react";
 import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
@@ -121,7 +122,7 @@ function TaskRows({ items, store, showDate }: { items: CalEvent[]; store: Vellum
                 {fromKey(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
               </span>
             )}
-            {t.time && <span className="shrink-0 text-xs text-muted">{t.time}</span>}
+            {t.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(t)}</span>}
             <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(t.category) }} />
           </button>
           <DeleteButton label={t.title} onClick={() => store.deleteEvent(t.id)} />

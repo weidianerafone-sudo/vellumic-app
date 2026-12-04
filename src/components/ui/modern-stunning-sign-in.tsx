@@ -6,6 +6,8 @@
  * to Supabase auth.
  */
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -18,6 +20,7 @@ import {
   Mail,
   MailCheck,
   Sparkles,
+  UserRound,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -39,6 +42,7 @@ const SignIn1 = () => {
   const nextPath = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
 
   const [mode, setMode] = useState<Mode>("signin");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -59,6 +63,7 @@ const SignIn1 = () => {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    if (mode === "signup" && !name.trim()) return setError("Please tell us your name.");
     if (!email || !password) return setError("Please enter both email and password.");
     if (!EMAIL_RE.test(email)) return setError("Please enter a valid email address.");
     if (isSignUp && password.length < 6) return setError("Password needs at least 6 characters.");
@@ -87,7 +92,10 @@ const SignIn1 = () => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        data: { full_name: name.trim().slice(0, 60) },
+      },
     });
     setLoading(false);
     if (error) return setError(error.message);
@@ -116,9 +124,14 @@ const SignIn1 = () => {
       {/* Glass card */}
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-3xl border border-line bg-gradient-to-br from-surface/90 to-surface/60 p-8 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)] backdrop-blur-xl">
         {/* Logo */}
-        <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-brand text-xl font-extrabold text-on-brand shadow-[0_10px_24px_-8px_rgb(0_0_0/0.7)]">
-          V
-        </div>
+        <Image
+          src="/logo.png"
+          alt="Vellumic"
+          width={56}
+          height={56}
+          priority
+          className="mb-5 size-14 rounded-[28%] shadow-[0_12px_28px_-10px_rgb(0_0_0/0.7)] ring-1 ring-black/10"
+        />
 
         {sentTo ? (
           <div className="w-full text-center">
@@ -152,6 +165,21 @@ const SignIn1 = () => {
 
             <form onSubmit={onSubmit} noValidate className="flex w-full flex-col gap-4">
               <div className="flex w-full flex-col gap-3">
+                {isSignUp && (
+                  <label className="relative block animate-in fade-in slide-in-from-top-1">
+                    <span className="sr-only">Your name</span>
+                    <UserRound className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
+                    <input
+                      type="text"
+                      placeholder="Your name"
+                      autoComplete="name"
+                      maxLength={60}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      className="w-full rounded-xl border border-line bg-panel/80 py-3 pl-11 pr-4 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand/50 focus:bg-surface focus:ring-4 focus:ring-brand/15"
+                    />
+                  </label>
+                )}
                 <label className="relative block">
                   <span className="sr-only">Email</span>
                   <Mail className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted" />
@@ -236,6 +264,13 @@ const SignIn1 = () => {
             </li>
           ))}
         </ul>
+        <p className="mt-6 text-xs text-muted">
+          By continuing you agree to our{" "}
+          <Link href="/privacy" className="font-semibold text-ink underline-offset-2 hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );

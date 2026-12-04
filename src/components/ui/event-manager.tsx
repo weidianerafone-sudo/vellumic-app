@@ -10,6 +10,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
+import { endOf } from "@/lib/time";
 import {
   Calendar as CalendarIcon,
   Check,
@@ -56,6 +57,8 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/ui/date-picker";
+import { TimePicker } from "@/components/ui/time-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -595,6 +598,7 @@ export function EventManager(p: EventManagerProps) {
           {draft && (
             <EventForm
               draft={draft}
+              todayKey={p.todayKey}
               setDraft={setDraft}
               error={formError}
               onSave={save}
@@ -704,7 +708,12 @@ function EventChip({ e, shared, className }: { e: CalEvent; shared: Shared; clas
       style={{ backgroundColor: categoryColor(e.category) }}
     >
       {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
-      {e.time && <span className="shrink-0 font-medium opacity-80">{e.time}</span>}
+      {e.time && (
+        <span className="shrink-0 font-medium tabular-nums opacity-80">
+          {e.time}
+          <span className="hidden 2xl:inline">–{endOf(e)}</span>
+        </span>
+      )}
       <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
     </button>
   );
@@ -894,162 +903,179 @@ function TimeGridView({
   }, []);
 
   const keys = days.map(toKey);
-  const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
+  // One column template shared by the header, all-day row and hour grid, all inside
+  // the same scroller, so every vertical line lines up exactly.
+  const cols = { gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* Day headers */}
-      <div className="grid border-b border-line bg-panel/60" style={cols}>
-        <div />
-        {days.map((d, i) => {
-          const isToday = keys[i] === todayKey;
-          const isActive = keys[i] === activeKey;
-          return (
-            <button
-              key={keys[i]}
-              type="button"
-              onClick={() => onOpenDay(keys[i])}
-              aria-label={`Open ${d.toDateString()}`}
-              className={cn(
-                "group flex flex-col items-center gap-0.5 border-l border-line py-2 outline-none transition-colors duration-150 hover:bg-brand-soft focus-visible:bg-brand-soft",
-                isActive && "bg-brand-soft",
-              )}
-            >
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted group-hover:text-ink">
-                {d.toLocaleDateString("en-US", { weekday: "short" })}
-              </span>
-              <span className="flex items-center gap-1">
-                <span
-                  className={cn(
-                    "grid size-7 place-items-center rounded-full text-sm font-bold transition-colors duration-150",
-                    isToday || isActive ? "bg-brand text-on-brand" : "group-hover:bg-brand group-hover:text-on-brand",
-                  )}
-                >
-                  {d.getDate()}
-                </span>
-                {journal && <MoodDot entry={journal[keys[i]]} />}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* All-day row: items without a time (archive items, untimed tasks) */}
-      <div className="grid border-b border-line" style={cols}>
-        <div className="flex items-start justify-end px-2 py-2 text-[10px] font-semibold uppercase text-muted">All day</div>
-        {keys.map((k) => {
-          const items = (shared.byDay.get(k) ?? []).filter((e) => !e.time);
-          return (
-            <div
-              key={k}
-              {...dropOnDay(k)}
-              className={cn(
-                "flex min-h-10 flex-col gap-1 border-l border-line p-1",
-                shared.dragOverKey === k && "bg-brand-soft",
-              )}
-            >
-              {items.map((e) => (
-                <EventChip key={e.id} e={e} shared={shared} />
-              ))}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Hour grid */}
-      <div ref={scroller} className="scroll-slim min-h-0 flex-1 overflow-y-auto">
-        <div className="relative grid" style={{ ...cols, height: HOUR_PX * 24 }}>
-          {/* hour labels */}
-          <div className="relative">
-            {Array.from({ length: 24 }, (_, h) => (
-              <span
-                key={h}
-                className="absolute right-2 -translate-y-1/2 text-[10px] font-medium text-muted"
-                style={{ top: h * HOUR_PX }}
+    <div ref={scroller} className="scroll-slim relative min-h-0 flex-1 overflow-y-auto">
+      {/* Sticky header: day names + all-day row */}
+      <div className="sticky top-0 z-30 border-b border-line bg-surface/95 backdrop-blur">
+        <div className="grid bg-panel/60" style={cols}>
+          <div />
+          {days.map((d, i) => {
+            const isToday = keys[i] === todayKey;
+            const isActive = keys[i] === activeKey;
+            return (
+              <button
+                key={keys[i]}
+                type="button"
+                onClick={() => onOpenDay(keys[i])}
+                aria-label={`Open ${d.toDateString()}`}
+                className={cn(
+                  "group flex flex-col items-center gap-0.5 border-l border-line py-2 outline-none transition-colors duration-150 hover:bg-brand-soft focus-visible:bg-brand-soft",
+                  isActive && "bg-brand-soft",
+                )}
               >
-                {h === 0 ? "" : `${pad(h)}:00`}
-              </span>
-            ))}
-          </div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-muted group-hover:text-ink">
+                  {d.toLocaleDateString("en-US", { weekday: "short" })}
+                </span>
+                <span className="relative flex items-center">
+                  <span
+                    className={cn(
+                      "grid size-8 place-items-center rounded-full text-sm font-bold transition-colors duration-150",
+                      isToday || isActive ? "bg-brand text-on-brand" : "bg-panel group-hover:bg-brand group-hover:text-on-brand",
+                    )}
+                  >
+                    {d.getDate()}
+                  </span>
+                  {journal && (
+                    <span className="absolute -right-2.5 top-1/2 -translate-y-1/2">
+                      <MoodDot entry={journal[keys[i]]} />
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
+        <div className="grid border-t border-line" style={cols}>
+          <div className="flex items-center justify-end pr-3 text-[10px] font-semibold uppercase tracking-wider text-muted">
+            All day
+          </div>
           {keys.map((k) => {
-            const timed = (shared.byDay.get(k) ?? []).filter((e) => e.time);
-            const laid = layoutDay(timed);
-            const isToday = k === todayKey;
+            const items = (shared.byDay.get(k) ?? []).filter((e) => !e.time);
             return (
               <div
                 key={k}
-                {...dropOnTime(k)}
-                onDoubleClick={(ev) => {
-                  const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                  const m = Math.floor(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30;
-                  onCreate(k, fromMin(Math.min(m, 23 * 60)));
-                }}
-                className={cn(
-                  "relative border-l border-line",
-                  shared.dragOverKey === `${k}-t` && "bg-brand-soft/60",
-                  "transition-colors duration-150 hover:bg-brand-soft/50",
-                  isToday && "bg-panel/40",
-                )}
-                title="Double-click to add an event"
+                {...dropOnDay(k)}
+                className={cn("flex min-h-9 flex-col gap-1 border-l border-line p-1", shared.dragOverKey === k && "bg-brand-soft")}
               >
-                {Array.from({ length: 24 }, (_, h) => (
-                  <div key={h} className="absolute inset-x-0 border-t border-line/70" style={{ top: h * HOUR_PX }} />
+                {items.map((e) => (
+                  <EventChip key={e.id} e={e} shared={shared} />
                 ))}
-                {isToday && (
-                  <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMin / 60) * HOUR_PX }}>
-                    <span className="-ml-1 size-2 rounded-full bg-[var(--ev-health)]" />
-                    <span className="h-px flex-1 bg-[var(--ev-health)]" />
-                  </div>
-                )}
-                {laid.map(({ e, lane, lanes }) => {
-                  const [s, en] = span(e);
-                  const Icon = e.done ? Check : KIND_ICON[e.kind];
-                  const short = en - s < 45;
-                  return (
-                    <button
-                      key={e.id}
-                      type="button"
-                      {...shared.dragProps(e)}
-                      onClick={(ev) => {
-                        ev.stopPropagation();
-                        shared.openEdit(e);
-                      }}
-                      onDoubleClick={(ev) => ev.stopPropagation()}
-                      onMouseEnter={shared.showHover(e)}
-                      onMouseLeave={shared.hideHover}
-                      className={cn(
-                        "absolute z-10 overflow-hidden rounded-lg border border-white/20 px-2 text-left text-white shadow-sm transition-shadow animate-in fade-in hover:z-30 hover:shadow-lg",
-                        short ? "py-0.5" : "py-1.5",
-                        e.done && "opacity-60",
-                      )}
-                      style={{
-                        top: (s / 60) * HOUR_PX + 1,
-                        height: Math.max(((en - s) / 60) * HOUR_PX - 2, 20),
-                        left: `calc(${(lane / lanes) * 100}% + 2px)`,
-                        width: `calc(${100 / lanes}% - 4px)`,
-                        backgroundColor: categoryColor(e.category),
-                      }}
-                    >
-                      <span className={cn("flex items-center gap-1 font-semibold leading-tight", detailed ? "text-sm" : "text-[11.5px]")}>
-                        {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
-                        <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
-                      </span>
-                      {!short && (
-                        <span className="block truncate text-[10.5px] opacity-85">
-                          {e.time} – {fromMin(en)}
-                        </span>
-                      )}
-                      {detailed && !short && e.notes && (
-                        <span className="mt-1 line-clamp-2 block text-xs opacity-90">{e.notes}</span>
-                      )}
-                    </button>
-                  );
-                })}
               </div>
             );
           })}
         </div>
+      </div>
+
+      {/* Hour grid */}
+      <div className="relative grid" style={{ ...cols, height: HOUR_PX * 24 }}>
+        {/* hour labels */}
+        <div className="relative">
+          {Array.from({ length: 24 }, (_, h) => (
+            <span
+              key={h}
+              className="absolute right-3 -translate-y-1/2 text-[11px] font-medium tabular-nums text-muted"
+              style={{ top: h * HOUR_PX }}
+            >
+              {h === 0 ? "" : `${pad(h)}:00`}
+            </span>
+          ))}
+        </div>
+
+        {keys.map((k) => {
+          const timed = (shared.byDay.get(k) ?? []).filter((e) => e.time);
+          const laid = layoutDay(timed);
+          const isToday = k === todayKey;
+          return (
+            <div
+              key={k}
+              {...dropOnTime(k)}
+              onDoubleClick={(ev) => {
+                const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+                const m = Math.floor(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30;
+                onCreate(k, fromMin(Math.min(m, 23 * 60)));
+              }}
+              className={cn(
+                "relative border-l border-line transition-colors duration-150 hover:bg-brand-soft/40",
+                isToday && "bg-panel/50",
+                shared.dragOverKey === `${k}-t` && "bg-brand-soft/70",
+              )}
+              title="Double-click to add an event"
+            >
+              {Array.from({ length: 24 }, (_, h) => (
+                <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: h * HOUR_PX }} />
+              ))}
+              {isToday && (
+                <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMin / 60) * HOUR_PX }}>
+                  <span className="-ml-1 size-2.5 rounded-full bg-[var(--ev-health)] ring-2 ring-surface" />
+                  <span className="h-0.5 flex-1 bg-[var(--ev-health)]" />
+                </div>
+              )}
+              {laid.map(({ e, lane, lanes }) => {
+                const [s, en] = span(e);
+                const Icon = e.done ? Check : KIND_ICON[e.kind];
+                const short = en - s < 45;
+                const range = `${e.time} – ${fromMin(en)}`;
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    {...shared.dragProps(e)}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      shared.openEdit(e);
+                    }}
+                    onDoubleClick={(ev) => ev.stopPropagation()}
+                    onMouseEnter={shared.showHover(e)}
+                    onMouseLeave={shared.hideHover}
+                    className={cn(
+                      "absolute z-10 overflow-hidden rounded-2xl px-2.5 text-left text-white shadow-[0_4px_12px_-4px_rgb(0_0_0/0.35)] ring-1 ring-black/5 transition-all animate-in fade-in hover:z-30 hover:-translate-y-px hover:shadow-lg",
+                      short ? "flex items-center py-0.5" : "py-2",
+                      e.done && "opacity-60",
+                    )}
+                    style={{
+                      top: (s / 60) * HOUR_PX + 2,
+                      height: Math.max(((en - s) / 60) * HOUR_PX - 4, 22),
+                      left: `calc(${(lane / lanes) * 100}% + 3px)`,
+                      width: `calc(${100 / lanes}% - 6px)`,
+                      backgroundColor: categoryColor(e.category),
+                    }}
+                  >
+                    {detailed ? (
+                      // Day view: title on the left, time range in a pill on the right (like a timeline).
+                      <span className="flex min-w-0 items-start justify-between gap-2">
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 text-sm font-semibold leading-tight">
+                            {Icon && <Icon className="size-3.5 shrink-0" strokeWidth={2.5} />}
+                            <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
+                          </span>
+                          {!short && e.notes && <span className="mt-1 line-clamp-2 block text-xs opacity-90">{e.notes}</span>}
+                        </span>
+                        <span className="shrink-0 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums">{range}</span>
+                      </span>
+                    ) : (
+                      <>
+                        <span className="flex items-center gap-1 text-[11.5px] font-semibold leading-tight">
+                          {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
+                          <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
+                        </span>
+                        {!short && (
+                          <span className="mt-1 inline-block rounded-full bg-white/20 px-1.5 py-px text-[10px] font-semibold tabular-nums">
+                            {range}
+                          </span>
+                        )}
+                      </>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1398,8 +1424,10 @@ function EventForm({
   onSave,
   onCancel,
   onDelete,
+  todayKey,
 }: {
   draft: Draft;
+  todayKey: DateKey;
   setDraft: (fn: (d: Draft | null) => Draft | null) => void;
   error: string | null;
   onSave: () => void;
@@ -1474,31 +1502,47 @@ function EventForm({
         </div>
       </div>
 
-      <div className={cn("grid gap-3", archive ? "grid-cols-1" : "grid-cols-3")}>
-        <div className="space-y-2">
-          <Label htmlFor="ev-date">Date</Label>
-          <Input id="ev-date" type="date" required value={draft.date} onChange={(e) => set("date", e.target.value)} />
-        </div>
-        {!archive && (
-          <>
-            <div className="space-y-2">
-              <Label htmlFor="ev-start">Start</Label>
-              <Input id="ev-start" type="time" value={draft.time} onChange={(e) => set("time", e.target.value)} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="ev-end">End</Label>
-              <Input
-                id="ev-end"
-                type="time"
-                value={draft.endTime}
-                disabled={!draft.time}
-                onChange={(e) => set("endTime", e.target.value)}
-              />
-            </div>
-          </>
-        )}
+      <div className="space-y-2">
+        <Label htmlFor="ev-date">Date</Label>
+        <DatePicker id="ev-date" value={draft.date} onChange={(v) => set("date", v)} todayKey={todayKey} portal={false} />
       </div>
-      {!archive && !draft.time && <p className="-mt-2 text-xs text-muted">No start time = all-day item.</p>}
+
+      {!archive && (
+        <div className="space-y-2">
+          <div className="flex items-baseline justify-between">
+            <Label htmlFor="ev-start">Time</Label>
+            <span className="text-xs text-muted">{draft.time ? "Start – end" : "All day"}</span>
+          </div>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+            <TimePicker
+              id="ev-start"
+              value={draft.time}
+              placeholder="Start"
+              clearLabel="All day (no time)"
+              portal={false}
+              onChange={(v) =>
+                setDraft((d) => {
+                  if (!d) return d;
+                  if (!v) return { ...d, time: "", endTime: "" };
+                  // Keep the same length when moving the start; default to 1 hour.
+                  const len = d.time && d.endTime ? toMin(d.endTime) - toMin(d.time) : 60;
+                  return { ...d, time: v, endTime: fromMin(Math.min(toMin(v) + Math.max(len, 15), 23 * 60 + 59)) };
+                })
+              }
+            />
+            <span className="text-sm text-muted">–</span>
+            <TimePicker
+              id="ev-end"
+              value={draft.endTime}
+              placeholder="End"
+              after={draft.time || undefined}
+              disabled={!draft.time}
+              portal={false}
+              onChange={(v) => set("endTime", v)}
+            />
+          </div>
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor="ev-notes">Description</Label>

@@ -1,5 +1,6 @@
 "use client";
 
+import { timeRange } from "@/lib/time";
 import { useState } from "react";
 import Link from "next/link";
 import { Check, Plus, Trash2 } from "lucide-react";
@@ -107,7 +108,7 @@ export function DayDetails({
                 <span className={cn("flex-1 text-sm font-medium", t.done && "text-muted line-through")}>
                   {t.title}
                 </span>
-                {t.time && <span className="text-xs text-muted">{t.time}</span>}
+                {t.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(t)}</span>}
                 <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(t.category) }} />
               </button>
               <DeleteButton label={t.title} onClick={() => onDelete(t.id)} />
@@ -126,7 +127,7 @@ export function DayDetails({
               <li key={l.id} className="group relative flex items-start gap-2">
                 <span className="absolute -left-[23px] top-1 size-3 rounded-full border-2 border-surface bg-brand" />
                 <span className="flex-1">
-                  <span className="block text-[11px] font-semibold text-muted">{l.time}</span>
+                  <span className="block text-[11px] font-semibold tabular-nums text-muted">{timeRange(l)}</span>
                   <span className="text-sm font-medium">{l.title}</span>
                 </span>
                 <DeleteButton label={l.title} onClick={() => onDelete(l.id)} />
