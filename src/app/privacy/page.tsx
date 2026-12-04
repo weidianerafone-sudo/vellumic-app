@@ -44,7 +44,7 @@ export default function PrivacyPage() {
     <div className="min-h-dvh bg-canvas px-4 py-10 md:py-16">
       <article className="mx-auto max-w-3xl rounded-3xl border border-line bg-surface p-6 shadow-[0_20px_50px_-25px_rgb(0_0_0/0.3)] md:p-12">
         <header className="mb-10 flex items-center gap-4">
-          <Image src="/logo.png" alt="Vellumic" width={52} height={52} className="rounded-[28%] ring-1 ring-black/10" />
+          <Image src="/vellumic-logo.png" alt="Vellumic" width={52} height={52} className="rounded-[28%] ring-1 ring-black/10" />
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight md:text-4xl">Privacy Policy</h1>
             <p className="mt-1 text-sm text-muted">Last updated: {UPDATED}</p>
