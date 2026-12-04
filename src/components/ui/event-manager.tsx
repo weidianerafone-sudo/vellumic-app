@@ -9,6 +9,7 @@
  * - colours follow the Vellumic category colours and the black/white theme.
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import Link from "next/link";
 import {
   Calendar as CalendarIcon,
   Check,
@@ -45,6 +46,7 @@ import {
   type CategoryId,
   type EventKind,
   type JournalEntry,
+  type Mood,
   type ScheduleId,
 } from "@/lib/mock-data";
 import type { EventPatch, NewEvent } from "@/lib/data-store";
@@ -88,8 +90,11 @@ export interface EventManagerProps {
   onEventCreate: (date: DateKey, e: NewEvent) => void;
   onEventUpdate: (id: string, patch: EventPatch) => void;
   onEventDelete: (id: string) => void;
-  /** Open the day sheet (journal, log, tasks) for a date. */
-  onOpenDay?: (key: DateKey) => void;
+  /** The day whose sheet is open (controlled), or null. Clicking a day opens it. */
+  dayKey: DateKey | null;
+  onDayKeyChange: (key: DateKey | null) => void;
+  /** Set the journal mood from the day sheet. */
+  onSetMood?: (date: DateKey, mood: Mood) => void;
   /** Shown on tablets/phones to open the calendar side panel. */
   onOpenSidebar?: () => void;
   /** Type and category filters, shared with the side panel. */
@@ -411,7 +416,7 @@ export function EventManager(p: EventManagerProps) {
                 </button>
               ))}
             </div>
-            <Button onClick={() => openCreate(view === "day" ? toKey(p.date) : p.todayKey)} className="h-9">
+            <Button onClick={() => openCreate(p.dayKey ?? (view === "day" ? toKey(p.date) : p.todayKey))} className="h-9">
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">New event</span>
             </Button>
@@ -536,8 +541,8 @@ export function EventManager(p: EventManagerProps) {
             month={p.date}
             todayKey={p.todayKey}
             journal={p.journal ?? null}
-            onOpenDay={p.onOpenDay}
-            onCreate={openCreate}
+            activeKey={p.dayKey}
+            onOpenDay={p.onDayKeyChange}
             dropOnDay={dropOnDay}
           />
         )}
@@ -547,7 +552,8 @@ export function EventManager(p: EventManagerProps) {
             days={view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(p.date), i)) : [p.date]}
             todayKey={p.todayKey}
             journal={p.journal ?? null}
-            onOpenDay={p.onOpenDay}
+            activeKey={p.dayKey}
+            onOpenDay={p.onDayKeyChange}
             onCreate={openCreate}
             dropOnDay={dropOnDay}
             dropOnTime={dropOnTime}
@@ -565,6 +571,23 @@ export function EventManager(p: EventManagerProps) {
       </div>
 
       {hover && <HoverCard e={hover.e} rect={hover.rect} />}
+
+      {/* ---------------- day sheet: everything for one day in one place ---------------- */}
+      <DaySheet
+        dayKey={p.dayKey}
+        todayKey={p.todayKey}
+        events={p.dayKey ? (p.events.filter((e) => e.date === p.dayKey)) : []}
+        journal={p.dayKey && p.journal ? p.journal[p.dayKey] : undefined}
+        showMood={!!p.journal && !!p.onSetMood}
+        editing={!!draft}
+        onClose={() => p.onDayKeyChange(null)}
+        onMove={(delta) => p.dayKey && p.onDayKeyChange(toKey(addDays(fromKey(p.dayKey), delta)))}
+        onNew={() => p.dayKey && openCreate(p.dayKey)}
+        onOpen={openEdit}
+        onToggleDone={(e) => p.onEventUpdate(e.id, { done: !e.done })}
+        onQuickAdd={(title) => p.dayKey && p.onEventCreate(p.dayKey, { title, kind: "tasks", category: "work" })}
+        onSetMood={(m) => p.dayKey && p.onSetMood?.(p.dayKey, m)}
+      />
 
       {/* ---------------- create / edit dialog ---------------- */}
       <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
@@ -749,16 +772,16 @@ function MonthView({
   month,
   todayKey,
   journal,
+  activeKey,
   onOpenDay,
-  onCreate,
   dropOnDay,
   ...shared
 }: Shared & {
   month: Date;
   todayKey: DateKey;
   journal: Record<DateKey, JournalEntry> | null;
-  onOpenDay?: (k: DateKey) => void;
-  onCreate: (k: DateKey) => void;
+  activeKey: DateKey | null;
+  onOpenDay: (k: DateKey) => void;
   dropOnDay: (k: DateKey) => object;
 }) {
   const days = monthGrid(month);
@@ -779,43 +802,46 @@ function MonthView({
           const items = shared.byDay.get(key) ?? [];
           const inMonth = isSameMonth(day, month);
           const isToday = key === todayKey;
+          const isActive = key === activeKey;
           const max = 3;
           return (
             <div
               key={key}
               {...dropOnDay(key)}
-              onClick={() => onOpenDay?.(key)}
+              role="button"
+              tabIndex={0}
+              aria-label={`${day.toDateString()}, ${items.length} events. Open day`}
+              onClick={() => onOpenDay(key)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onOpenDay(key);
+                }
+              }}
               className={cn(
-                "group relative flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden border-b border-line p-1.5 transition-colors sm:p-2",
+                "group relative flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden border-b border-line p-1.5 outline-none transition-colors duration-150 sm:p-2",
                 i % 7 !== 6 && "border-r",
                 !inMonth && "bg-panel/50",
-                shared.dragOverKey === key ? "bg-brand-soft ring-2 ring-inset ring-brand/30" : "hover:bg-panel",
+                // Hover / keyboard focus: clear grey fill and an outline in the accent colour.
+                "hover:bg-brand-soft hover:shadow-[inset_0_0_0_1.5px_var(--brand)] focus-visible:bg-brand-soft focus-visible:shadow-[inset_0_0_0_1.5px_var(--brand)]",
+                isActive && "bg-brand-soft shadow-[inset_0_0_0_2px_var(--brand)]",
+                shared.dragOverKey === key && "bg-brand-soft shadow-[inset_0_0_0_2px_var(--brand)]",
               )}
             >
               <div className="flex items-center justify-between">
                 <span
                   className={cn(
-                    "grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold sm:text-[13px]",
+                    "grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold transition-colors duration-150 sm:text-[13px]",
                     !inMonth && "text-faint",
-                    isToday && "bg-brand text-on-brand",
+                    // The day number turns solid on hover, like "today".
+                    isToday || isActive
+                      ? "bg-brand text-on-brand"
+                      : "group-hover:bg-brand group-hover:text-on-brand group-focus-visible:bg-brand group-focus-visible:text-on-brand",
                   )}
                 >
                   {day.getDate()}
                 </span>
-                <span className="flex items-center gap-1">
-                  {journal && <MoodDot entry={journal[key]} />}
-                  <button
-                    type="button"
-                    aria-label={`New event on ${day.toDateString()}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCreate(key);
-                    }}
-                    className="grid size-5 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:bg-line hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
-                </span>
+                {journal && <MoodDot entry={journal[key]} />}
               </div>
               <div className="flex min-h-0 flex-col gap-1">
                 {items.slice(0, max).map((e) => (
@@ -839,6 +865,7 @@ function TimeGridView({
   days,
   todayKey,
   journal,
+  activeKey,
   onOpenDay,
   onCreate,
   dropOnDay,
@@ -849,7 +876,8 @@ function TimeGridView({
   days: Date[];
   todayKey: DateKey;
   journal: Record<DateKey, JournalEntry> | null;
-  onOpenDay?: (k: DateKey) => void;
+  activeKey: DateKey | null;
+  onOpenDay: (k: DateKey) => void;
   onCreate: (k: DateKey, time?: string) => void;
   dropOnDay: (k: DateKey) => object;
   dropOnTime: (k: DateKey) => object;
@@ -875,21 +903,26 @@ function TimeGridView({
         <div />
         {days.map((d, i) => {
           const isToday = keys[i] === todayKey;
+          const isActive = keys[i] === activeKey;
           return (
             <button
               key={keys[i]}
               type="button"
-              onClick={() => onOpenDay?.(keys[i])}
-              className="flex flex-col items-center gap-0.5 border-l border-line py-2 hover:bg-panel"
+              onClick={() => onOpenDay(keys[i])}
+              aria-label={`Open ${d.toDateString()}`}
+              className={cn(
+                "group flex flex-col items-center gap-0.5 border-l border-line py-2 outline-none transition-colors duration-150 hover:bg-brand-soft focus-visible:bg-brand-soft",
+                isActive && "bg-brand-soft",
+              )}
             >
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted group-hover:text-ink">
                 {d.toLocaleDateString("en-US", { weekday: "short" })}
               </span>
               <span className="flex items-center gap-1">
                 <span
                   className={cn(
-                    "grid size-7 place-items-center rounded-full text-sm font-bold",
-                    isToday && "bg-brand text-on-brand",
+                    "grid size-7 place-items-center rounded-full text-sm font-bold transition-colors duration-150",
+                    isToday || isActive ? "bg-brand text-on-brand" : "group-hover:bg-brand group-hover:text-on-brand",
                   )}
                 >
                   {d.getDate()}
@@ -955,6 +988,7 @@ function TimeGridView({
                 className={cn(
                   "relative border-l border-line",
                   shared.dragOverKey === `${k}-t` && "bg-brand-soft/60",
+                  "transition-colors duration-150 hover:bg-brand-soft/50",
                   isToday && "bg-panel/40",
                 )}
                 title="Double-click to add an event"
@@ -1017,6 +1051,235 @@ function TimeGridView({
           })}
         </div>
       </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ day sheet
+
+/**
+ * Slide-in sheet for one day: its events (click to edit, tick tasks),
+ * "New event", a quick task add and the journal mood. Opened by clicking a day.
+ */
+function DaySheet({
+  dayKey,
+  todayKey,
+  events,
+  journal,
+  showMood,
+  editing,
+  onClose,
+  onMove,
+  onNew,
+  onOpen,
+  onToggleDone,
+  onQuickAdd,
+  onSetMood,
+}: {
+  dayKey: DateKey | null;
+  todayKey: DateKey;
+  events: CalEvent[];
+  journal?: JournalEntry;
+  showMood: boolean;
+  editing: boolean;
+  onClose: () => void;
+  onMove: (delta: number) => void;
+  onNew: () => void;
+  onOpen: (e: CalEvent) => void;
+  onToggleDone: (e: CalEvent) => void;
+  onQuickAdd: (title: string) => void;
+  onSetMood: (m: Mood) => void;
+}) {
+  const open = dayKey !== null;
+  const [quick, setQuick] = useState("");
+
+  // Escape closes the sheet, but not while the event dialog is on top of it.
+  // Listen in the capture phase so this runs before the dialog closes itself.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !editing && onClose();
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open, editing, onClose]);
+
+  const sorted = [...events].sort((a, b) => {
+    if (!!a.time !== !!b.time) return a.time ? -1 : 1; // timed first
+    return (a.time ?? "").localeCompare(b.time ?? "") || a.title.localeCompare(b.title);
+  });
+  const tasks = events.filter((e) => e.kind === "tasks");
+  const d = dayKey ? fromKey(dayKey) : null;
+
+  return (
+    <div className={cn("fixed inset-0 z-40", !open && "pointer-events-none")} aria-hidden={!open}>
+      <div
+        onClick={onClose}
+        className={cn("absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200", open ? "opacity-100" : "opacity-0")}
+      />
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Day"
+        className={cn(
+          "absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-[0_24px_60px_-12px_rgb(0_0_0/0.4)] transition-transform duration-300 ease-out sm:w-[420px]",
+          open ? "translate-x-0" : "translate-x-full",
+        )}
+      >
+        {d && dayKey && (
+          <>
+            {/* Header */}
+            <div className="flex items-center gap-2 border-b border-line px-5 py-4">
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
+                  {dayKey === todayKey ? "Today" : d.toLocaleDateString("en-US", { weekday: "long" })}
+                </p>
+                <h2 className="text-xl font-extrabold tracking-tight">
+                  {d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+                </h2>
+              </div>
+              <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Previous day" onClick={() => onMove(-1)}>
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Next day" onClick={() => onMove(1)}>
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Close" onClick={onClose}>
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <div className="scroll-slim flex-1 space-y-6 overflow-y-auto p-5">
+              <Button onClick={onNew} className="h-11 w-full">
+                <Plus className="h-4 w-4" /> New event on this day
+              </Button>
+
+              {/* Events */}
+              <section>
+                <div className="mb-2 flex items-baseline justify-between">
+                  <h3 className="text-sm font-bold">Schedule</h3>
+                  <span className="text-xs text-muted">
+                    {events.length} {events.length === 1 ? "item" : "items"}
+                    {tasks.length > 0 && ` · ${tasks.filter((t) => t.done).length}/${tasks.length} tasks done`}
+                  </span>
+                </div>
+                {sorted.length ? (
+                  <ul className="space-y-1.5">
+                    {sorted.map((e) => {
+                      const Icon = KIND_ICON[e.kind];
+                      return (
+                        <li key={e.id}>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            onClick={() => onOpen(e)}
+                            onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onOpen(e)}
+                            className="group flex cursor-pointer items-center gap-3 rounded-xl border border-line p-2.5 transition-colors hover:border-brand hover:bg-brand-soft"
+                          >
+                            {e.kind === "tasks" ? (
+                              <button
+                                type="button"
+                                role="checkbox"
+                                aria-checked={!!e.done}
+                                aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  onToggleDone(e);
+                                }}
+                                className={cn(
+                                  "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                                  e.done ? "border-transparent text-white" : "border-faint hover:border-ink",
+                                )}
+                                style={e.done ? { backgroundColor: categoryColor(e.category) } : undefined}
+                              >
+                                {e.done && <Check className="size-3" strokeWidth={3.5} />}
+                              </button>
+                            ) : (
+                              <span
+                                className="grid size-5 shrink-0 place-items-center rounded-md text-white"
+                                style={{ backgroundColor: categoryColor(e.category) }}
+                              >
+                                {Icon && <Icon className="size-3" />}
+                              </span>
+                            )}
+                            <span className="min-w-0 flex-1">
+                              <span className={cn("block truncate text-sm font-semibold", e.done && "text-muted line-through")}>
+                                {e.title}
+                              </span>
+                              <span className="block text-[11px] text-muted">
+                                {TYPE_LABEL[e.kind]} · {durationLabel(e)}
+                              </span>
+                            </span>
+                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+                    Nothing on this day yet.
+                  </p>
+                )}
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const t = quick.trim();
+                    if (!t) return;
+                    onQuickAdd(t);
+                    setQuick("");
+                  }}
+                  className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 focus-within:border-brand"
+                >
+                  <Plus className="size-4 text-muted" />
+                  <input
+                    value={quick}
+                    onChange={(e) => setQuick(e.target.value)}
+                    placeholder="Quick add a task, press Enter"
+                    aria-label="Quick add a task"
+                    className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+                  />
+                </form>
+              </section>
+
+              {/* Mood + journal */}
+              {showMood && (
+                <section className="rounded-2xl border border-line bg-panel p-4">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="text-sm font-bold">How did this day feel?</h3>
+                    <Link href={`/journal?date=${dayKey}`} className="text-xs font-semibold underline-offset-2 hover:underline">
+                      {journal?.excerpt ? "Open journal" : "Write journal"}
+                    </Link>
+                  </div>
+                  <div className="flex justify-between gap-1" role="radiogroup" aria-label="Mood">
+                    {MOODS.map((m) => {
+                      const active = journal?.mood === m.value;
+                      return (
+                        <button
+                          key={m.value}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          title={m.label}
+                          onClick={() => onSetMood(m.value)}
+                          className={cn(
+                            "grid size-11 place-items-center rounded-xl text-xl transition-all",
+                            active
+                              ? "scale-110 bg-surface shadow-md ring-2 ring-brand"
+                              : "opacity-50 grayscale-[40%] hover:bg-surface hover:opacity-100 hover:grayscale-0",
+                          )}
+                        >
+                          {m.emoji}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {journal?.excerpt && <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-muted">{journal.excerpt}</p>}
+                </section>
+              )}
+            </div>
+          </>
+        )}
+      </aside>
     </div>
   );
 }

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, LoaderCircle, Sparkles, X } from "lucide-react";
-import { addDays, fromKey, isSameMonth, startOfMonth, toKey, type DateKey } from "@/lib/dates";
+import { LoaderCircle, Sparkles } from "lucide-react";
+import { fromKey, isSameMonth, startOfMonth, toKey, type DateKey } from "@/lib/dates";
 import { CATEGORIES, SCHEDULES, type CategoryId, type Mood, type ScheduleId } from "@/lib/mock-data";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { EventManager } from "@/components/ui/event-manager";
-import { DayDetails } from "./DayDetails";
 import { SidePanel } from "./SidePanel";
 
 /** Waits until the shared data is ready, then shows the calendar. */
@@ -28,7 +27,7 @@ const ALL_CATEGORIES = () => new Set<CategoryId>(CATEGORIES.map((c) => c.id));
 
 function CalendarDashboard({ store }: { store: VellumicStore }) {
   // ---- data (saved in Supabase; see lib/data-store.tsx) ----
-  const { todayKey, events, journal, addEvent, updateEvent, toggleDone, deleteEvent, setMood } = store;
+  const { todayKey, events, journal, addEvent, updateEvent, deleteEvent, setMood } = store;
   const isEmpty = events.length === 0 && Object.keys(journal).length === 0;
 
   // ---- view state ----
@@ -63,10 +62,6 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
     return counts;
   }, [events]);
 
-  const nowTime = () => {
-    const d = new Date();
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  };
 
   const sidePanel = (
     <SidePanel
@@ -115,7 +110,12 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
           onEventCreate={(day, e) => void addEvent(day, e)}
           onEventUpdate={(id, patch) => void updateEvent(id, patch)}
           onEventDelete={(id) => void deleteEvent(id)}
-          onOpenDay={(key) => setPanelKey(key)}
+          dayKey={panelKey}
+          onDayKeyChange={(key) => {
+            setPanelKey(key);
+            if (key) changeDate(fromKey(key));
+          }}
+          onSetMood={(day, mood: Mood) => void setMood(day, mood)}
           onOpenSidebar={() => setDrawerOpen(true)}
           types={types}
           onToggleType={(id) => setTypes((s) => toggleInSet(s, id))}
@@ -128,62 +128,6 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
         />
       </section>
 
-      {/* Day sheet: journal mood, tasks, daily log, archive for one day */}
-      <Overlay open={panelKey !== null} onClose={() => setPanelKey(null)} side="right" label="Day details">
-        {panelKey && (
-          <div className="flex h-full flex-col">
-            <div className="flex items-center gap-2 border-b border-line px-5 py-4">
-              <div className="flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  {panelKey === todayKey ? "Today" : fromKey(panelKey).toLocaleDateString("en-US", { weekday: "long" })}
-                </p>
-                <h2 className="text-lg font-extrabold tracking-tight">
-                  {fromKey(panelKey).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
-                </h2>
-              </div>
-              {[
-                { label: "Previous day", icon: ChevronLeft, delta: -1 },
-                { label: "Next day", icon: ChevronRight, delta: 1 },
-              ].map(({ label, icon: Icon, delta }) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-label={label}
-                  onClick={() => {
-                    const d = addDays(fromKey(panelKey), delta);
-                    setPanelKey(toKey(d));
-                    changeDate(d);
-                  }}
-                  className="grid size-9 place-items-center rounded-full border border-line hover:bg-panel"
-                >
-                  <Icon className="size-4" />
-                </button>
-              ))}
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setPanelKey(null)}
-                className="grid size-9 place-items-center rounded-full hover:bg-panel"
-              >
-                <X className="size-4" />
-              </button>
-            </div>
-            <div className="scroll-slim flex-1 overflow-y-auto p-5">
-              <DayDetails
-                events={events
-                  .filter((e) => e.date === panelKey)
-                  .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"))}
-                journal={journal[panelKey]}
-                onToggleDone={toggleDone}
-                onDelete={deleteEvent}
-                onAddTask={(title, category) => addEvent(panelKey, { title, category, kind: "tasks" })}
-                onAddLog={(title) => addEvent(panelKey, { title, category: "work", kind: "log", time: nowTime() })}
-                onSetMood={(mood: Mood) => setMood(panelKey, mood)}
-              />
-            </div>
-          </div>
-        )}
-      </Overlay>
     </div>
   );
 }
