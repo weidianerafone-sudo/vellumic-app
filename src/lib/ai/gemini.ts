@@ -38,8 +38,11 @@ export async function generateJson<T>({
 }): Promise<T> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) {
+    console.error("[gemini] GEMINI_API_KEY is not set");
     throw new AiError(
-      "The Gemini API key is missing. Add GEMINI_API_KEY to .env.local and restart the dev server.",
+      process.env.VERCEL
+        ? "AI features aren't set up on this site yet. (Owner: add GEMINI_API_KEY in Vercel → Settings → Environment Variables, then redeploy.)"
+        : "The Gemini API key is missing. Add GEMINI_API_KEY to .env.local and restart the dev server.",
     );
   }
 
