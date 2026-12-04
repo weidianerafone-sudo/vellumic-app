@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safeNext } from "@/lib/safe-redirect";
 
 /**
  * GET /auth/confirm?token_hash=...&type=email
@@ -9,12 +10,14 @@ import { createClient } from "@/lib/supabase/server";
  * (e.g. Gmail on your phone). Used by the email template in Supabase:
  *   {{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email
  */
+const ALLOWED_TYPES = ["signup", "email", "invite", "magiclink", "recovery", "email_change"] as const;
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const tokenHash = searchParams.get("token_hash");
-  const type = searchParams.get("type") as EmailOtpType | null;
-  const nextParam = searchParams.get("next") ?? "/";
-  const next = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const rawType = searchParams.get("type");
+  const type = (ALLOWED_TYPES as readonly string[]).includes(rawType ?? "") ? (rawType as EmailOtpType) : null;
+  const next = safeNext(searchParams.get("next"));
 
   if (tokenHash && type) {
     const supabase = await createClient();

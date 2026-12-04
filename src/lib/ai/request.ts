@@ -45,12 +45,33 @@ const hits = new Map<string, number[]>();
 
 export function checkRateLimit(userId: string) {
   const now = Date.now();
+  // Forget idle users so the map can never grow without limit.
+  if (hits.size > 5000) {
+    for (const [k, times] of hits) if (!times.some((t) => now - t < WINDOW_MS)) hits.delete(k);
+  }
   const recent = (hits.get(userId) ?? []).filter((t) => now - t < WINDOW_MS);
   if (recent.length >= LIMIT) {
     throw new AiError("Too many AI requests. Please wait a minute and try again.", 429);
   }
   recent.push(now);
   hits.set(userId, recent);
+}
+
+const MAX_BODY_BYTES = 16 * 1024;
+
+/** Read a small JSON body; anything large, malformed or not an object is refused. */
+export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  const declared = Number(request.headers.get("content-length") ?? 0);
+  if (declared > MAX_BODY_BYTES) throw new AiError("Request is too large.", 413);
+  const text = await request.text();
+  if (text.length > MAX_BODY_BYTES) throw new AiError("Request is too large.", 413);
+  try {
+    const value: unknown = JSON.parse(text || "{}");
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();
+    return value as Record<string, unknown>;
+  } catch {
+    throw new AiError("Invalid request.", 400);
+  }
 }
 
 /** Turn any thrown error into a JSON response the page can show. */

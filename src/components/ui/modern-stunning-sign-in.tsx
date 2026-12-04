@@ -23,6 +23,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { safeNext } from "@/lib/safe-redirect";
 
 type Mode = "signin" | "signup";
 
@@ -37,9 +38,7 @@ const FEATURES = [
 const SignIn1 = () => {
   const router = useRouter();
   const params = useSearchParams();
-  const nextParam = params.get("next") ?? "/";
-  // Only follow paths inside this site.
-  const nextPath = nextParam.startsWith("/") && !nextParam.startsWith("//") ? nextParam : "/";
+  const nextPath = safeNext(params.get("next"));
 
   const [mode, setMode] = useState<Mode>("signin");
   const [name, setName] = useState("");
@@ -113,9 +112,9 @@ const SignIn1 = () => {
   }
 
   return (
-    <div className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-canvas px-4 py-10">
-      {/* Soft indigo glows behind the card */}
-      <div aria-hidden className="pointer-events-none absolute inset-0">
+    <div className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-clip bg-canvas px-4 py-10">
+      {/* Soft glows behind the card */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute -left-32 -top-32 size-[28rem] rounded-full bg-ink/10 blur-[110px]" />
         <div className="absolute -bottom-40 -right-24 size-[30rem] rounded-full bg-ink/10 blur-[120px]" />
         <div className="absolute left-1/2 top-1/3 size-72 -translate-x-1/2 rounded-full bg-ink/5 blur-[90px]" />

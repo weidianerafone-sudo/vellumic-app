@@ -63,8 +63,10 @@ export const CATEGORIES: { id: CategoryId; label: string; color: string }[] = [
   { id: "health", label: "Health", color: "var(--ev-health)" },
 ];
 
-export const categoryColor = (id: CategoryId) =>
-  CATEGORIES.find((c) => c.id === id)!.color;
+/** The category's label and colour (falls back to the first one, never throws). */
+export const categoryOf = (id: CategoryId) => CATEGORIES.find((c) => c.id === id) ?? CATEGORIES[0];
+
+export const categoryColor = (id: CategoryId) => categoryOf(id).color;
 
 export const MOODS: { value: Mood; emoji: string; label: string; color: string }[] = [
   { value: 1, emoji: "😞", label: "Rough", color: "#f43f5e" },

@@ -22,7 +22,7 @@ import {
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CATEGORIES, categoryColor, type CalEvent, type CategoryId } from "@/lib/mock-data";
+import { CATEGORIES, categoryColor, categoryOf, type CalEvent, type CategoryId } from "@/lib/mock-data";
 import { currentStreak, hasEntry, lastNDays } from "@/lib/stats";
 import { endOf, fromMin, timeRange, toMin } from "@/lib/time";
 import {
@@ -282,7 +282,7 @@ function Section({
 }
 
 function Row({ t, store, meta, children }: { t: CalEvent; store: VellumicStore; meta?: ReactNode; children?: ReactNode }) {
-  const cat = CATEGORIES.find((c) => c.id === t.category)!;
+  const cat = categoryOf(t.category);
   return (
     <div className="group flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-panel">
       <button

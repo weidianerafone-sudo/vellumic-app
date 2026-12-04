@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Vellumic
 
-## Getting Started
+A calm personal workspace: an interactive **calendar** for tasks and daily logs, a **daily journal**, a searchable **archive** of moments, finished projects and findings, **insights**, **reminders**, and AI search and reviews powered by Google Gemini.
 
-First, run the development server:
+Live: https://vellumic-app.vercel.app
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## Tech
+
+- [Next.js 16](https://nextjs.org) (App Router, TypeScript) + Tailwind CSS 4 + shadcn/ui-style components (`src/components/ui`)
+- [Supabase](https://supabase.com): Postgres, Auth (email + password), row-level security
+- Google Gemini API for AI search and reviews (server-side only)
+- Hosted on Vercel
+
+## Run it locally
+
+1. Install Node.js 20+ and run `npm install`.
+2. Copy `.env.example` to `.env.local` and fill in:
+
+   | Variable | Where to find it | Secret? |
+   |---|---|---|
+   | `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API | No |
+   | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API keys | No (protected by row-level security) |
+   | `GEMINI_API_KEY` | https://aistudio.google.com/apikey | **Yes**, never commit it |
+   | `GEMINI_MODEL` (optional) | e.g. `gemini-flash-lite-latest` | No |
+
+3. Apply the database migrations in `supabase/migrations/` (in filename order) to your Supabase project.
+4. `npm run dev` and open http://localhost:3000.
+
+Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+
+## Project layout
+
+```
+src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, reminders, search, settings
+src/app/login/        sign in / create account
+src/app/privacy/      privacy policy (public)
+src/app/auth/         email-link handlers (/auth/callback, /auth/confirm)
+src/app/api/ai/       Gemini routes: ask, summary (require login)
+src/components/       UI, grouped by page; shared primitives in components/ui
+src/lib/data-store.tsx  loads and saves the signed-in user's data (Supabase)
+src/lib/supabase/     browser, server and proxy clients + generated types
+src/proxy.ts          refreshes the session and sends signed-out visitors to /login
+supabase/migrations/  database schema, security policies and hardening
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Security model
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- Every table has **row-level security**: a signed-in user can only read and change their own rows; signed-out visitors get nothing. `TRUNCATE` is revoked.
+- The Gemini key is only read on the server. AI routes require a login, cap request size and are rate-limited per user, and read the user's records with the user's own session (so row-level security still applies).
+- Redirects after login only go to paths on this site (`src/lib/safe-redirect.ts`).
+- Security headers (frame blocking, nosniff, referrer policy, permissions policy, HSTS) are set in `next.config.ts`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Deploy
 
-## Learn More
+```
+npx vercel@latest deploy --prod
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Set the same environment variables in Vercel → Project → Settings → Environment Variables, and add the live URL to Supabase → Authentication → URL Configuration (Site URL and Redirect URLs).

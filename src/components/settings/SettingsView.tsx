@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Check, Database, Download, LoaderCircle, LogOut, Palette, ShieldCheck, Sparkles, Trash2, UserRound } from "lucide-react";
 import { signOut, useVellumicData, type VellumicStore } from "@/lib/data-store";
+import { createClient } from "@/lib/supabase/client";
 import { Card, PageHeader, PageSkeleton, btnSecondary } from "@/components/shell/ui";
 import { ThemePicker } from "@/components/shell/ThemeControls";
 
@@ -74,9 +75,23 @@ function Settings({ store }: { store: VellumicStore }) {
   };
   const total = counts.tasks + counts.logs + counts.journal + counts.archive;
 
-  function exportData() {
+  async function exportData() {
+    // Saved AI reviews live in their own table; include them so the export is complete.
+    const { data: reviews } = await createClient().from("summaries").select("period, start_date, end_date, headline, summary, highlights, mood_trend, next_focus, item_count, updated_at").order("start_date");
     const blob = new Blob(
-      [JSON.stringify({ exportedAt: new Date().toISOString(), email: store.user.email, events: store.events, journal: store.journal }, null, 2)],
+      [
+        JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            account: { name: store.user.name, email: store.user.email },
+            events: store.events,
+            journal: store.journal,
+            aiReviews: reviews ?? [],
+          },
+          null,
+          2,
+        ),
+      ],
       { type: "application/json" },
     );
     const url = URL.createObjectURL(blob);
@@ -150,7 +165,7 @@ function Settings({ store }: { store: VellumicStore }) {
             Everything is stored in your private Supabase database. Only you can see it.
           </p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={exportData} className={btnSecondary}>
+            <button type="button" onClick={() => void exportData()} className={btnSecondary}>
               <Download className="size-4" /> Export as JSON
             </button>
             <button
@@ -176,8 +191,8 @@ function Settings({ store }: { store: VellumicStore }) {
             <Trash2 className="size-4" /> Delete all my data
           </h2>
           <p className="mb-4 text-sm text-muted">
-            Permanently deletes all {total} of your tasks, log entries, journal days and archive items. Your account
-            stays. <strong className="text-ink">This cannot be undone</strong>, so export first if you want a copy.
+            Permanently deletes all {total} of your tasks, log entries, journal days and archive items, plus your saved AI
+            reviews. Your account stays. <strong className="text-ink">This cannot be undone</strong>, so export first if you want a copy.
           </p>
           <div className="flex flex-wrap gap-2">
             <input
@@ -189,7 +204,7 @@ function Settings({ store }: { store: VellumicStore }) {
             />
             <button
               type="button"
-              disabled={confirmText !== "DELETE" || busy !== null || total === 0}
+              disabled={confirmText !== "DELETE" || busy !== null}
               onClick={async () => {
                 setBusy("delete");
                 const ok = await store.deleteAllData();

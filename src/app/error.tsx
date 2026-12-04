@@ -1,0 +1,39 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect } from "react";
+
+/** Shown when a page crashes unexpectedly; "Try again" re-renders it. */
+export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
+
+  return (
+    <div className="grid min-h-dvh place-items-center bg-canvas px-4">
+      <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-8 text-center shadow-[0_20px_50px_-25px_rgb(0_0_0/0.3)]">
+        <p className="text-xs font-bold uppercase tracking-wider text-muted">Something went wrong</p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight">This page hit a snag</h1>
+        <p className="mt-2 text-sm text-muted">
+          Your data is safe. Try again, and if it keeps happening, reload the page.
+        </p>
+        {error.digest && <p className="mt-2 font-mono text-[11px] text-faint">Ref: {error.digest}</p>}
+        <div className="mt-6 flex justify-center gap-2">
+          <button
+            type="button"
+            onClick={reset}
+            className="inline-flex h-10 items-center rounded-full bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong"
+          >
+            Try again
+          </button>
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center rounded-full border border-line px-5 text-sm font-semibold transition-colors hover:bg-panel"
+          >
+            Go home
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

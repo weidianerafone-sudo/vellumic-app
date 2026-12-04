@@ -19,7 +19,7 @@ import {
 import { cn } from "@/lib/cn";
 import { addDays, formatLongDay, fromKey, toKey, WEEKDAYS_LETTER, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CATEGORIES, MOODS, categoryColor, type CalEvent } from "@/lib/mock-data";
+import { MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { currentStreak, firstNameFromEmail, greeting, hasEntry, isOverdue, lastNDays, promptFor } from "@/lib/stats";
 import { endOf, timeRange, toMin } from "@/lib/time";
 import { DayDetails } from "@/components/dashboard/DayDetails";
@@ -81,7 +81,7 @@ export function Today({ store }: { store: VellumicStore }) {
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">
           <p className="text-sm text-muted">{greeting()} · {formatLongDay(today)}</p>
           <h1 className="mt-0.5 text-[26px] font-extrabold tracking-tight md:text-[32px]">
-            Hello <span aria-hidden>👋</span>, {name}
+            Hello, {name} <span aria-hidden>👋</span>
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -473,7 +473,7 @@ function Timeline({
 /** Rounded event pill: type badge, title, and a time-range chip on the right. */
 function Pill({ e, onToggle }: { e: CalEvent; onToggle: (id: string) => void }) {
   const Icon = KIND_ICON[e.kind];
-  const cat = CATEGORIES.find((c) => c.id === e.category)!;
+  const cat = categoryOf(e.category);
   return (
     <div
       className={cn(

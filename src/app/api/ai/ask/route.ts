@@ -1,6 +1,6 @@
 import { generateJson, AiError } from "@/lib/ai/gemini";
 import { loadAiItems } from "@/lib/ai/load-items";
-import { checkRateLimit, errorResponse, formatItems, isDateKey, requireUser } from "@/lib/ai/request";
+import { checkRateLimit, errorResponse, formatItems, isDateKey, readJsonBody, requireUser } from "@/lib/ai/request";
 import type { AskResult } from "@/lib/ai/types";
 
 /**
@@ -13,7 +13,7 @@ export async function POST(request: Request) {
     const { supabase, userId } = await requireUser();
     checkRateLimit(userId);
 
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const question = typeof body?.question === "string" ? body.question.trim() : "";
     if (!question) throw new AiError("Please type a question.", 400);
     if (question.length > 500) throw new AiError("That question is too long (max 500 characters).", 400);

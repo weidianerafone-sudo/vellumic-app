@@ -25,7 +25,7 @@ import {
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, WEEKDAYS_SHORT, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CATEGORIES, MOODS, categoryColor, type CalEvent } from "@/lib/mock-data";
+import { CATEGORIES, MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
 import { PageSkeleton } from "@/components/shell/ui";
 import { SummaryPanel } from "@/components/ai/SummaryPanel";
@@ -458,7 +458,7 @@ const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "F
 function CategoryBars({ events }: { events: CalEvent[] }) {
   const counts = CHART_CATEGORY_ORDER.map((id) => ({
     id,
-    label: CATEGORIES.find((c) => c.id === id)!.label,
+    label: categoryOf(id).label,
     count: events.filter((e) => e.category === id).length,
   }));
   const total = counts.reduce((a, c) => a + c.count, 0);

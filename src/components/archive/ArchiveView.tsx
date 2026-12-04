@@ -24,7 +24,7 @@ import {
 import { cn } from "@/lib/cn";
 import { fromKey, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CATEGORIES, TAGS, categoryColor, type CalEvent, type CategoryId } from "@/lib/mock-data";
+import { CATEGORIES, TAGS, categoryColor, categoryOf, type CalEvent, type CategoryId } from "@/lib/mock-data";
 import { buildAiItems } from "@/lib/ai/build-items";
 import type { AiItem, AskResult } from "@/lib/ai/types";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
@@ -560,7 +560,7 @@ function Badge({ children, tone }: { children: ReactNode; tone?: "strong" }) {
 /** Editorial card: a thin category line, type and date, title, notes, tags. */
 function ItemCard({ e, matched, fresh, onOpen, onDelete, onPin }: ItemProps) {
   const t = typeOf(e.kind);
-  const cat = CATEGORIES.find((c) => c.id === e.category)!;
+  const cat = categoryOf(e.category);
   return (
     <li
       id={`archive-${e.id}`}
@@ -605,7 +605,7 @@ function ItemCard({ e, matched, fresh, onOpen, onDelete, onPin }: ItemProps) {
 /** Compact row for the list view. */
 function ItemRow({ e, matched, fresh, onOpen, onDelete, onPin }: ItemProps) {
   const t = typeOf(e.kind);
-  const cat = CATEGORIES.find((c) => c.id === e.category)!;
+  const cat = categoryOf(e.category);
   return (
     <li id={`archive-${e.id}`} className={cn("group flex items-center gap-4 px-4 py-3 transition-colors hover:bg-panel md:px-5", (matched || fresh) && "bg-brand-soft")}>
       <span className="h-10 w-1 shrink-0 rounded-full" style={{ backgroundColor: cat.color }} aria-hidden />

@@ -29,6 +29,7 @@ import {
   type Mood,
 } from "./mock-data";
 import { createClient } from "./supabase/client";
+import type { TableRow } from "./supabase/database.types";
 import {
   ARCHIVE_TYPE,
   archiveColumns,
@@ -143,12 +144,31 @@ async function deleteRow(kind: EventKind, id: string) {
   return sb().from("archive_items").delete().eq("id", id);
 }
 
+type TableName = "tasks" | "log_entries" | "archive_items" | "journal_entries";
+const PAGE = 1000; // Supabase returns at most 1000 rows per request
+
+/** Read every row of a table (in pages of 1000), ordered so pages never overlap. */
+async function fetchAll<T extends TableName>(table: T) {
+  const rows: TableRow<T>[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await sb()
+      .from(table)
+      .select("*")
+      .order("date", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE - 1);
+    if (error) return { data: null, error };
+    rows.push(...((data ?? []) as unknown as TableRow<T>[]));
+    if (!data || data.length < PAGE) return { data: rows, error: null };
+  }
+}
+
 async function loadAll(): Promise<{ data: Omit<Loaded, "user"> | null; error: DbError }> {
   const [tasks, logs, archive, journal] = await Promise.all([
-    sb().from("tasks").select("*"),
-    sb().from("log_entries").select("*"),
-    sb().from("archive_items").select("*"),
-    sb().from("journal_entries").select("*"),
+    fetchAll("tasks"),
+    fetchAll("log_entries"),
+    fetchAll("archive_items"),
+    fetchAll("journal_entries"),
   ]);
   const error = tasks.error ?? logs.error ?? archive.error ?? journal.error;
   if (error) return { data: null, error };
@@ -362,6 +382,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sb().from("log_entries").delete().not("id", "is", null),
       sb().from("archive_items").delete().not("id", "is", null),
       sb().from("journal_entries").delete().not("id", "is", null),
+      sb().from("summaries").delete().not("id", "is", null),
     ]);
     const tasks = await sb().from("tasks").delete().not("id", "is", null);
     const err = [...results, tasks].find((r) => r.error)?.error;

@@ -1,7 +1,7 @@
 import { addDays, fromKey, startOfMonth, toKey } from "@/lib/dates";
 import { generateJson, AiError } from "@/lib/ai/gemini";
 import { loadAiItems } from "@/lib/ai/load-items";
-import { checkRateLimit, errorResponse, formatItems, isDateKey, requireUser } from "@/lib/ai/request";
+import { checkRateLimit, errorResponse, formatItems, isDateKey, readJsonBody, requireUser } from "@/lib/ai/request";
 import type { SummaryPeriod, SummaryResult } from "@/lib/ai/types";
 
 /**
@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const { supabase, userId } = await requireUser();
     checkRateLimit(userId);
 
-    const body = await request.json().catch(() => null);
+    const body = await readJsonBody(request);
     const period: SummaryPeriod = body?.period === "month" ? "month" : "week";
     if (!isDateKey(body?.today)) throw new AiError("Missing today's date.", 400);
     const today = fromKey(body.today);

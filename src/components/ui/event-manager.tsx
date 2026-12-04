@@ -43,7 +43,7 @@ import {
   MOODS,
   SCHEDULES,
   TAGS,
-  categoryColor,
+  categoryColor, categoryOf,
   type CalEvent,
   type CategoryId,
   type EventKind,
@@ -753,7 +753,7 @@ function HoverCard({ e, rect }: { e: CalEvent; rect: DOMRect }) {
   const below = rect.bottom + 8 + 180 < window.innerHeight;
   const top = below ? rect.bottom + 6 : undefined;
   const bottom = below ? undefined : window.innerHeight - rect.top + 6;
-  const cat = CATEGORIES.find((c) => c.id === e.category)!;
+  const cat = categoryOf(e.category);
   const Icon = KIND_ICON[e.kind] ?? Check;
   return (
     <div className="pointer-events-none fixed z-50 animate-in fade-in zoom-in-95 duration-150" style={{ left, top, bottom, width }}>
