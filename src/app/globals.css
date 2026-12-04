@@ -1,26 +1,100 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   Vellumic design tokens
+   Change a colour here and it updates everywhere in the app.
+   ------------------------------------------------------------------ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --canvas: #eef0f6; /* page background behind the app */
+  --surface: #ffffff; /* main white areas (calendar grid, cards) */
+  --panel: #f7f8fa; /* secondary side panel */
+  --line: #eceef2; /* thin borders and grid lines */
+  --ink: #111827; /* main text */
+  --muted: #6b7280; /* secondary text */
+  --faint: #b6bcc8; /* disabled / out-of-month text */
+
+  --brand: #4f46e5; /* Vellumic indigo */
+  --brand-strong: #4338ca;
+  --brand-soft: #eef0ff;
+
+  /* Category colours used by event pills and dots */
+  --ev-work: #4f46e5;
+  --ev-personal: #16a34a;
+  --ev-study: #f59e0b;
+  --ev-health: #f43f5e;
+
+  color-scheme: light;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+/* Dark theme. Used when the user picks "Dark", or picks "System"
+   (the default) and their computer is in dark mode.
+   The theme choice is stored as <html data-theme="light|dark">. */
+:root[data-theme="dark"] {
+  --canvas: #090b11;
+  --surface: #11131b;
+  --panel: #0d0f16;
+  --line: #232634;
+  --ink: #eceef5;
+  --muted: #9aa1b2;
+  --faint: #4b5163;
+
+  --brand: #7c74ff;
+  --brand-strong: #9a94ff;
+  --brand-soft: #1e1c3a;
+
+  --ev-work: #6366f1;
+  --ev-personal: #16a34a;
+  --ev-study: #d97706;
+  --ev-health: #e11d48;
+
+  color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not([data-theme="light"]) {
+    --canvas: #090b11;
+    --surface: #11131b;
+    --panel: #0d0f16;
+    --line: #232634;
+    --ink: #eceef5;
+    --muted: #9aa1b2;
+    --faint: #4b5163;
+
+    --brand: #7c74ff;
+    --brand-strong: #9a94ff;
+    --brand-soft: #1e1c3a;
+
+    --ev-work: #6366f1;
+    --ev-personal: #16a34a;
+    --ev-study: #d97706;
+    --ev-health: #e11d48;
+
+    color-scheme: dark;
   }
 }
 
+/* Expose the tokens to Tailwind, e.g. bg-surface, text-muted, border-line */
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-brand: var(--brand);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+/* Slim scrollbars inside panels */
+.scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }

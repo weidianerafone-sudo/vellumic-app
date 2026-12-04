@@ -1,0 +1,182 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import Link from "next/link";
+import { BookOpen, CircleCheck, Search as SearchIcon, Sparkles, type LucideIcon } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { fromKey } from "@/lib/dates";
+import { useVellumicData, type VellumicStore } from "@/lib/data-store";
+import { MOODS, categoryColor, type CategoryId } from "@/lib/mock-data";
+import { KIND_ICON } from "@/components/dashboard/EventPill";
+import { EmptyNote, PageHeader, PageSkeleton } from "@/components/shell/ui";
+
+export function SearchView() {
+  const store = useVellumicData();
+  if (!store) return <PageSkeleton />;
+  return <SearchPage store={store} />;
+}
+
+type Kind = "all" | "tasks" | "log" | "journal" | "archive";
+const FILTERS: { id: Kind; label: string }[] = [
+  { id: "all", label: "Everything" },
+  { id: "tasks", label: "Tasks" },
+  { id: "log", label: "Daily log" },
+  { id: "journal", label: "Journal" },
+  { id: "archive", label: "Archive" },
+];
+
+type Result = {
+  id: string;
+  kind: Exclude<Kind, "all">;
+  title: string;
+  date: string;
+  href: string;
+  icon: LucideIcon;
+  category?: CategoryId;
+  meta: string;
+};
+
+/** Wrap matches of `q` in <mark>. */
+function Highlight({ text, q }: { text: string; q: string }) {
+  if (!q) return <>{text}</>;
+  const i = text.toLowerCase().indexOf(q.toLowerCase());
+  if (i < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, i)}
+      <mark className="rounded bg-brand-soft px-0.5 text-brand">{text.slice(i, i + q.length)}</mark>
+      {text.slice(i + q.length)}
+    </>
+  );
+}
+
+/** Show the part of a long text around the match. */
+function snippet(text: string, q: string, size = 140) {
+  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  if (text.length <= size || i < 0) return text.length > size ? `${text.slice(0, size)}…` : text;
+  const start = Math.max(0, i - 40);
+  return `${start ? "…" : ""}${text.slice(start, start + size)}${start + size < text.length ? "…" : ""}`;
+}
+
+function SearchPage({ store }: { store: VellumicStore }) {
+  const [q, setQ] = useState("");
+  const [kind, setKind] = useState<Kind>("all");
+  const query = q.trim();
+
+  const all = useMemo<Result[]>(() => {
+    const items: Result[] = store.events.map((e) => {
+      const isArchive = e.kind === "moments" || e.kind === "projects" || e.kind === "findings";
+      return {
+        id: e.id,
+        kind: e.kind === "tasks" ? "tasks" : e.kind === "log" ? "log" : "archive",
+        title: e.title,
+        date: e.date,
+        href: isArchive ? "/archive" : "/",
+        icon: e.kind === "tasks" ? CircleCheck : KIND_ICON[e.kind]!,
+        category: e.category,
+        meta:
+          e.kind === "tasks"
+            ? e.done ? "Task · done" : "Task"
+            : e.kind === "log" ? "Daily log"
+            : e.kind === "moments" ? "Moment" : e.kind === "projects" ? "Project" : "Finding",
+      };
+    });
+    for (const [date, j] of Object.entries(store.journal)) {
+      if (!j.excerpt) continue;
+      items.push({
+        id: `journal-${date}`,
+        kind: "journal",
+        title: j.excerpt,
+        date,
+        href: `/journal?date=${date}`,
+        icon: BookOpen,
+        meta: `Journal${j.mood ? ` · ${MOODS[j.mood - 1].emoji}` : ""}`,
+      });
+    }
+    return items.sort((a, b) => b.date.localeCompare(a.date));
+  }, [store.events, store.journal]);
+
+  const results = all.filter(
+    (r) => (kind === "all" || r.kind === kind) && (!query || r.title.toLowerCase().includes(query.toLowerCase())),
+  );
+
+  return (
+    <div className="scroll-slim h-full overflow-y-auto">
+      <PageHeader title="Search" subtitle="Find anything in your tasks, logs, journal and archive." />
+      <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-8">
+        <div className="relative">
+          <SearchIcon className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted" />
+          <input
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Search by word, e.g. “portfolio” or “run”"
+            aria-label="Search"
+            className="h-14 w-full rounded-full border border-line bg-surface pl-14 pr-5 text-[15px] shadow-[0_1px_3px_rgb(16_24_40/0.05)] outline-none transition-colors placeholder:text-muted focus:border-brand/50"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {FILTERS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              aria-pressed={kind === f.id}
+              onClick={() => setKind(f.id)}
+              className={cn(
+                "rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                kind === f.id ? "border-transparent bg-ink text-surface" : "border-line text-muted hover:text-ink",
+              )}
+            >
+              {f.label}
+            </button>
+          ))}
+          <Link
+            href="/archive"
+            className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+          >
+            <Sparkles className="size-3.5" /> Ask AI instead
+          </Link>
+        </div>
+
+        <p className="text-xs text-muted" aria-live="polite">
+          {query ? `${results.length} result${results.length === 1 ? "" : "s"} for “${query}”` : `${results.length} items, newest first`}
+        </p>
+
+        {results.length ? (
+          <ul className="space-y-2">
+            {results.slice(0, 100).map((r) => {
+              const Icon = r.icon;
+              return (
+                <li key={r.id}>
+                  <Link
+                    href={r.href}
+                    className="flex items-start gap-3 rounded-2xl border border-line bg-surface p-3.5 transition-colors hover:border-brand/30 hover:bg-panel"
+                  >
+                    <span
+                      className="grid size-9 shrink-0 place-items-center rounded-xl text-white"
+                      style={{ backgroundColor: r.category ? categoryColor(r.category) : "var(--brand)" }}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold leading-snug">
+                        <Highlight text={snippet(r.title, query)} q={query} />
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted">
+                        {r.meta} ·{" "}
+                        {fromKey(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <EmptyNote>{query ? "No matches. Try another word, or ask AI." : "Nothing saved yet."}</EmptyNote>
+        )}
+      </div>
+    </div>
+  );
+}

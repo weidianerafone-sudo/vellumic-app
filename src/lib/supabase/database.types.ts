@@ -1,0 +1,186 @@
+// Generated from the Supabase schema (project mpnoaicaydndqtsoemsq).
+// Regenerate after changing tables, e.g. with the Supabase MCP "generate_typescript_types"
+// or `npx supabase gen types typescript --project-id mpnoaicaydndqtsoemsq`.
+
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
+
+type Category = "work" | "personal" | "study" | "health";
+type ArchiveType = "moment" | "project" | "finding";
+
+export type Database = {
+  __InternalSupabase: {
+    PostgrestVersion: "17.1";
+  };
+  public: {
+    Tables: {
+      archive_items: {
+        Row: {
+          category: Category;
+          created_at: string;
+          date: string;
+          description: string | null;
+          id: string;
+          pinned: boolean;
+          title: string;
+          type: ArchiveType;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category?: Category;
+          created_at?: string;
+          date: string;
+          description?: string | null;
+          id?: string;
+          pinned?: boolean;
+          title: string;
+          type: ArchiveType;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category?: Category;
+          created_at?: string;
+          date?: string;
+          description?: string | null;
+          id?: string;
+          pinned?: boolean;
+          title?: string;
+          type?: ArchiveType;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      journal_entries: {
+        Row: {
+          content: string | null;
+          created_at: string;
+          date: string;
+          id: string;
+          mood: number | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          content?: string | null;
+          created_at?: string;
+          date: string;
+          id?: string;
+          mood?: number | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          content?: string | null;
+          created_at?: string;
+          date?: string;
+          id?: string;
+          mood?: number | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      log_entries: {
+        Row: {
+          category: Category;
+          content: string;
+          created_at: string;
+          date: string;
+          id: string;
+          task_id: string | null;
+          time: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category?: Category;
+          content: string;
+          created_at?: string;
+          date: string;
+          id?: string;
+          task_id?: string | null;
+          time?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category?: Category;
+          content?: string;
+          created_at?: string;
+          date?: string;
+          id?: string;
+          task_id?: string | null;
+          time?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "log_entries_task_id_fkey";
+            columns: ["task_id"];
+            isOneToOne: false;
+            referencedRelation: "tasks";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      tasks: {
+        Row: {
+          category: Category;
+          created_at: string;
+          date: string;
+          done: boolean;
+          id: string;
+          notes: string | null;
+          time: string | null;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category?: Category;
+          created_at?: string;
+          date: string;
+          done?: boolean;
+          id?: string;
+          notes?: string | null;
+          time?: string | null;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category?: Category;
+          created_at?: string;
+          date?: string;
+          done?: boolean;
+          id?: string;
+          notes?: string | null;
+          time?: string | null;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: { [_ in never]: never };
+    Functions: { [_ in never]: never };
+    Enums: {
+      archive_type: ArchiveType;
+      category: Category;
+    };
+    CompositeTypes: { [_ in never]: never };
+  };
+};
+
+type PublicTables = Database["public"]["Tables"];
+export type TableRow<T extends keyof PublicTables> = PublicTables[T]["Row"];
