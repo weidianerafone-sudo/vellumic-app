@@ -2,63 +2,77 @@
 // Regenerate after changing tables, e.g. with the Supabase MCP "generate_typescript_types"
 // or `npx supabase gen types typescript --project-id mpnoaicaydndqtsoemsq`.
 
-export type Json =
-  | string
-  | number
-  | boolean
-  | null
-  | { [key: string]: Json | undefined }
-  | Json[];
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
 type Category = "work" | "personal" | "study" | "health";
 type ArchiveType = "moment" | "project" | "finding";
 
 export type Database = {
-  __InternalSupabase: {
-    PostgrestVersion: "17.1";
-  };
+  __InternalSupabase: { PostgrestVersion: "17.1" };
   public: {
     Tables: {
       archive_items: {
         Row: {
-          tags: string[];
           category: Category;
           created_at: string;
           date: string;
           description: string | null;
           id: string;
+          image_path: string | null;
           pinned: boolean;
+          tags: string[];
           title: string;
           type: ArchiveType;
           updated_at: string;
           user_id: string;
         };
         Insert: {
-          tags?: string[];
           category?: Category;
           created_at?: string;
           date: string;
           description?: string | null;
           id?: string;
+          image_path?: string | null;
           pinned?: boolean;
+          tags?: string[];
           title: string;
           type: ArchiveType;
           updated_at?: string;
           user_id?: string;
         };
         Update: {
-          tags?: string[];
           category?: Category;
           created_at?: string;
           date?: string;
           description?: string | null;
           id?: string;
+          image_path?: string | null;
           pinned?: boolean;
+          tags?: string[];
           title?: string;
           type?: ArchiveType;
           updated_at?: string;
           user_id?: string;
         };
+        Relationships: [];
+      };
+      client_errors: {
+        Row: {
+          created_at: string;
+          id: number;
+          message: string;
+          stack: string | null;
+          url: string | null;
+          user_agent: string | null;
+          user_id: string;
+        };
+        Insert: {
+          message: string;
+          stack?: string | null;
+          url?: string | null;
+          user_agent?: string | null;
+        };
+        Update: { [_ in never]: never };
         Relationships: [];
       };
       journal_entries: {
@@ -67,6 +81,7 @@ export type Database = {
           created_at: string;
           date: string;
           id: string;
+          image_path: string | null;
           mood: number | null;
           updated_at: string;
           user_id: string;
@@ -76,6 +91,7 @@ export type Database = {
           created_at?: string;
           date: string;
           id?: string;
+          image_path?: string | null;
           mood?: number | null;
           updated_at?: string;
           user_id?: string;
@@ -85,6 +101,7 @@ export type Database = {
           created_at?: string;
           date?: string;
           id?: string;
+          image_path?: string | null;
           mood?: number | null;
           updated_at?: string;
           user_id?: string;
@@ -93,42 +110,42 @@ export type Database = {
       };
       log_entries: {
         Row: {
-          end_time: string | null;
-          notes: string | null;
-          tags: string[];
           category: Category;
           content: string;
           created_at: string;
           date: string;
+          end_time: string | null;
           id: string;
+          notes: string | null;
+          tags: string[];
           task_id: string | null;
           time: string | null;
           updated_at: string;
           user_id: string;
         };
         Insert: {
-          end_time?: string | null;
-          notes?: string | null;
-          tags?: string[];
           category?: Category;
           content: string;
           created_at?: string;
           date: string;
+          end_time?: string | null;
           id?: string;
+          notes?: string | null;
+          tags?: string[];
           task_id?: string | null;
           time?: string | null;
           updated_at?: string;
           user_id?: string;
         };
         Update: {
-          end_time?: string | null;
-          notes?: string | null;
-          tags?: string[];
           category?: Category;
           content?: string;
           created_at?: string;
           date?: string;
+          end_time?: string | null;
           id?: string;
+          notes?: string | null;
+          tags?: string[];
           task_id?: string | null;
           time?: string | null;
           updated_at?: string;
@@ -194,42 +211,54 @@ export type Database = {
       };
       tasks: {
         Row: {
-          end_time: string | null;
-          tags: string[];
           category: Category;
           created_at: string;
           date: string;
           done: boolean;
+          end_time: string | null;
           id: string;
           notes: string | null;
+          priority: string | null;
+          repeat: string | null;
+          series_id: string | null;
+          subtasks: Json;
+          tags: string[];
           time: string | null;
           title: string;
           updated_at: string;
           user_id: string;
         };
         Insert: {
-          end_time?: string | null;
-          tags?: string[];
           category?: Category;
           created_at?: string;
           date: string;
           done?: boolean;
+          end_time?: string | null;
           id?: string;
           notes?: string | null;
+          priority?: string | null;
+          repeat?: string | null;
+          series_id?: string | null;
+          subtasks?: Json;
+          tags?: string[];
           time?: string | null;
           title: string;
           updated_at?: string;
           user_id?: string;
         };
         Update: {
-          end_time?: string | null;
-          tags?: string[];
           category?: Category;
           created_at?: string;
           date?: string;
           done?: boolean;
+          end_time?: string | null;
           id?: string;
           notes?: string | null;
+          priority?: string | null;
+          repeat?: string | null;
+          series_id?: string | null;
+          subtasks?: Json;
+          tags?: string[];
           time?: string | null;
           title?: string;
           updated_at?: string;
@@ -239,7 +268,9 @@ export type Database = {
       };
     };
     Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
+    Functions: {
+      delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+    };
     Enums: {
       archive_type: ArchiveType;
       category: Category;

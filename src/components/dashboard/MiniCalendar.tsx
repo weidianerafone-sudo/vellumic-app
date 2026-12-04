@@ -2,13 +2,14 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n";
 import {
   addMonths,
   formatMonth,
   isSameMonth,
   monthGrid,
   toKey,
-  WEEKDAYS_LETTER,
+  weekdays,
   type DateKey,
 } from "@/lib/dates";
 
@@ -27,6 +28,7 @@ export function MiniCalendar({
   markedKeys: Set<DateKey>;
   onSelect: (d: Date) => void;
 }) {
+  const { t } = useT();
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
@@ -34,7 +36,7 @@ export function MiniCalendar({
         <div className="flex items-center gap-1 text-muted">
           <button
             type="button"
-            aria-label="Previous month"
+            aria-label={t("Previous month")}
             onClick={() => onMonthChange(addMonths(month, -1))}
             className="grid size-7 place-items-center rounded-full hover:bg-line/70 hover:text-ink"
           >
@@ -42,7 +44,7 @@ export function MiniCalendar({
           </button>
           <button
             type="button"
-            aria-label="Next month"
+            aria-label={t("Next month")}
             onClick={() => onMonthChange(addMonths(month, 1))}
             className="grid size-7 place-items-center rounded-full hover:bg-line/70 hover:text-ink"
           >
@@ -52,7 +54,7 @@ export function MiniCalendar({
       </div>
 
       <div className="grid grid-cols-7 gap-y-1 text-center">
-        {WEEKDAYS_LETTER.map((d, i) => (
+        {weekdays("narrow").map((d, i) => (
           <div key={i} className="pb-1 text-[11.5px] font-semibold text-ink/80">
             {d}
           </div>

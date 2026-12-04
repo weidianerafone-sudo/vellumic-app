@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, startOfMonth, toKey, type DateKey } from "@/lib/dates";
+import { currentLocale, useT, type T } from "@/lib/i18n";
 import { createClient } from "@/lib/supabase/client";
 import type { SummaryPeriod, SummaryResult } from "@/lib/ai/types";
 
@@ -36,32 +37,32 @@ let client: ReturnType<typeof createClient> | null = null;
 const sb = () => (client ??= createClient());
 
 const range = (r: { startDate: string; endDate: string }) => {
-  const f = (k: string) => fromKey(k).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const f = (k: string) => fromKey(k).toLocaleDateString(currentLocale(), { month: "short", day: "numeric" });
   return `${f(r.startDate)} – ${f(r.endDate)}`;
 };
 
-function ago(iso: string) {
+function ago(iso: string, t: T) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return t("just now");
+  if (mins < 60) return t("{n} min ago", { n: mins });
   const h = Math.round(mins / 60);
-  if (h < 24) return `${h}h ago`;
+  if (h < 24) return t("{n}h ago", { n: h });
   const d = Math.round(h / 24);
-  return `${d} ${d === 1 ? "day" : "days"} ago`;
+  return t(d === 1 ? "{n} day ago" : "{n} days ago", { n: d });
 }
 
 /** Plain-text version for copying or adding to the journal. */
-function asText(r: Review) {
-  const kind = r.period === "week" ? "Weekly review" : "Monthly review";
+function asText(r: Review, t: T) {
+  const kind = r.period === "week" ? t("Weekly review") : t("Monthly review");
   return [
     `${kind} (${range(r)})`,
     r.headline,
     "",
     r.summary,
-    ...(r.highlights.length ? ["", "Highlights:", ...r.highlights.map((h) => `• ${h}`)] : []),
+    ...(r.highlights.length ? ["", `${t("Highlights")}:`, ...r.highlights.map((h) => `• ${h}`)] : []),
     "",
-    `Mood: ${r.moodTrend}`,
-    `Next focus: ${r.nextFocus}`,
+    `${t("Mood")}: ${r.moodTrend}`,
+    `${t("Next focus")}: ${r.nextFocus}`,
   ].join("\n");
 }
 
@@ -76,6 +77,7 @@ export function SummaryPanel({
   className?: string;
 }) {
   const [period, setPeriod] = useState<SummaryPeriod>("week");
+  const { t, lang } = useT();
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -136,10 +138,10 @@ export function SummaryPanel({
       const res = await fetch("/api/ai/summary", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ period, today: todayKey }),
+        body: JSON.stringify({ period, today: todayKey, lang }),
       });
       const data = (await res.json().catch(() => ({}))) as SummaryResult & { error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Something went wrong. Please try again.");
+      if (!res.ok) throw new Error(t(data.error ?? "Something went wrong. Please try again."));
       if (!data.id) {
         // Nothing recorded in this period: show the message without saving.
         setError(data.summary);
@@ -153,7 +155,7 @@ export function SummaryPanel({
     } finally {
       setLoading(false);
     }
-  }, [period, todayKey]);
+  }, [period, todayKey, lang, t]);
 
   async function remove(r: Review) {
     setReviews((list) => (list ?? []).filter((x) => x.id !== r.id));
@@ -171,11 +173,11 @@ export function SummaryPanel({
           <NotebookPen className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-[16px] font-bold leading-tight">Smart reviews</h2>
-          <p className="truncate text-xs text-muted">AI recaps, saved to your account</p>
+          <h2 className="text-[16px] font-bold leading-tight">{t("Smart reviews")}</h2>
+          <p className="truncate text-xs text-muted">{t("AI recaps, saved to your account")}</p>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 rounded-full bg-panel p-1" role="tablist" aria-label="Review period">
+      <div className="mt-4 grid grid-cols-2 rounded-full bg-panel p-1" role="tablist" aria-label={t("Review period")}>
         {(["week", "month"] as const).map((p) => (
           <button
             key={p}
@@ -192,7 +194,7 @@ export function SummaryPanel({
               period === p ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
             )}
           >
-            {p === "week" ? "Last 7 days" : "This month"}
+            {p === "week" ? t("Last 7 days") : t("This month")}
           </button>
         ))}
       </div>
@@ -207,7 +209,7 @@ export function SummaryPanel({
         ) : loading ? (
           <div className="space-y-3 rounded-2xl bg-panel p-5" aria-live="polite">
             <p className="flex items-center gap-2 text-sm font-semibold">
-              <LoaderCircle className="size-4 animate-spin" /> Reading your {period === "week" ? "week" : "month"}…
+              <LoaderCircle className="size-4 animate-spin" /> {period === "week" ? t("Reading your week…") : t("Reading your month…")}
             </p>
             <div className="h-3 w-full animate-pulse rounded-full bg-line" />
             <div className="h-3 w-5/6 animate-pulse rounded-full bg-line" />
@@ -217,13 +219,13 @@ export function SummaryPanel({
           <article className="space-y-4" aria-live="polite">
             {viewingId && (
               <button type="button" onClick={() => setViewingId(null)} className="flex items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink">
-                <ArrowLeft className="size-3.5" /> Back to the latest
+                <ArrowLeft className="size-3.5" /> {t("Back to the latest")}
               </button>
             )}
             <div>
               <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-muted">
                 <CalendarRange className="size-3.5" /> {range(viewing)}
-                {isCurrent && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-on-brand">Current</span>}
+                {isCurrent && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-on-brand">{t("Current")}</span>}
               </p>
               <h3 className="mt-1.5 text-lg font-extrabold leading-snug tracking-tight">{viewing.headline}</h3>
               <p className="mt-2 text-[14px] leading-relaxed text-ink/85">{viewing.summary}</p>
@@ -239,51 +241,51 @@ export function SummaryPanel({
               </ul>
             )}
             <div className="grid gap-2 sm:grid-cols-2">
-              <Tile icon={Heart} label="Mood" text={viewing.moodTrend} />
-              <Tile icon={Compass} label="Next focus" text={viewing.nextFocus} />
+              <Tile icon={Heart} label={t("Mood")} text={viewing.moodTrend} />
+              <Tile icon={Compass} label={t("Next focus")} text={viewing.nextFocus} />
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-line pt-4">
               {isCurrent && (
                 <ActionButton icon={RefreshCw} onClick={generate}>
-                  Regenerate
+                  {t("Regenerate")}
                 </ActionButton>
               )}
               <ActionButton
                 icon={done === "copied" ? Check : Copy}
                 onClick={async () => {
                   try {
-                    await navigator.clipboard.writeText(asText(viewing));
+                    await navigator.clipboard.writeText(asText(viewing, t));
                     flash("copied");
                   } catch {
-                    setError("Couldn't copy. Your browser blocked clipboard access.");
+                    setError(t("Couldn't copy. Your browser blocked clipboard access."));
                   }
                 }}
               >
-                {done === "copied" ? "Copied" : "Copy"}
+                {done === "copied" ? t("Copied") : t("Copy")}
               </ActionButton>
               {onAddToJournal && (
                 <ActionButton
                   icon={done === "journal" ? Check : BookOpen}
                   onClick={async () => {
-                    if (await onAddToJournal(asText(viewing))) flash("journal");
+                    if (await onAddToJournal(asText(viewing, t))) flash("journal");
                   }}
                 >
-                  {done === "journal" ? "Added to journal" : "Add to journal"}
+                  {done === "journal" ? t("Added to journal") : t("Add to journal")}
                 </ActionButton>
               )}
               <button
                 type="button"
                 onClick={() => remove(viewing)}
-                aria-label="Delete this review"
-                title="Delete this review"
+                aria-label={t("Delete this review")}
+                title={t("Delete this review")}
                 className="ml-auto grid size-9 place-items-center rounded-full text-muted hover:bg-panel hover:text-[var(--ev-health)]"
               >
                 <Trash2 className="size-4" />
               </button>
             </div>
             <p className="text-[11px] text-muted">
-              Generated {ago(viewing.savedAt)} from {viewing.itemCount} records · AI can make mistakes
+              {t("Generated {ago} from {n} records · AI can make mistakes", { ago: ago(viewing.savedAt, t), n: viewing.itemCount })}
             </p>
           </article>
         ) : (
@@ -292,17 +294,17 @@ export function SummaryPanel({
               <Sparkles className="size-5" />
             </div>
             <p className="text-sm font-semibold">
-              {period === "week" ? "No review for the last 7 days yet" : "No review for this month yet"}
+              {period === "week" ? t("No review for the last 7 days yet") : t("No review for this month yet")}
             </p>
             <p className="mx-auto mt-1 max-w-xs text-xs leading-relaxed text-muted">
-              Gemini reads your tasks, logs, journal and archive for this period, writes a short recap and saves it here.
+              {t("Gemini reads your tasks, logs, journal and archive for this period, writes a short recap and saves it here.")}
             </p>
             <button
               type="button"
               onClick={generate}
               className="mt-4 inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong"
             >
-              <Sparkles className="size-4" /> Generate review
+              <Sparkles className="size-4" /> {t("Generate review")}
             </button>
           </div>
         )}
@@ -318,7 +320,7 @@ export function SummaryPanel({
       {past.length > 0 && !loading && (
         <div className="mt-6 border-t border-line pt-4">
           <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
-            <History className="size-3.5" /> Earlier reviews
+            <History className="size-3.5" /> {t("Earlier reviews")}
           </p>
           <ul className="space-y-1">
             {past.map((r) => (

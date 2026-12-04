@@ -5,6 +5,9 @@ import { useVellumicData } from "@/lib/data-store";
 import { hasEntry } from "@/lib/stats";
 import { showNotification, useReminderSettings } from "@/lib/reminders";
 import { toMin } from "@/lib/time";
+import { getLang, translate } from "@/lib/i18n";
+
+const tr = (text: string, vars?: Record<string, string | number>) => translate(getLang(), text, vars);
 
 /**
  * Runs in the background on every app page and shows browser notifications:
@@ -32,7 +35,7 @@ export function ReminderScheduler() {
       const sent = readSent(today);
 
       if (settings.journal && !sent.has("journal") && nowMin >= toMin(settings.journalTime) && !hasEntry(s.journal[today])) {
-        if (showNotification("Time to write ✍️", "A few lines about today keeps your streak going.", "vellumic-journal")) {
+        if (showNotification(tr("Time to write ✍️"), tr("A few lines about today keeps your streak going."), "vellumic-journal")) {
           sent.add("journal");
         }
       }
@@ -42,8 +45,11 @@ export function ReminderScheduler() {
           if (e.kind !== "tasks" || e.done || e.date !== today || !e.time || sent.has(e.id)) continue;
           const minsUntil = toMin(e.time) - nowMin;
           if (minsUntil >= 0 && minsUntil <= settings.taskLead) {
-            const when = minsUntil === 0 ? "now" : `in ${minsUntil} min`;
-            if (showNotification(e.title, `Starts ${when} (${e.time}).`, `vellumic-task-${e.id}`)) sent.add(e.id);
+            const body =
+              minsUntil === 0
+                ? tr("Starts now ({time}).", { time: e.time })
+                : tr("Starts in {n} min ({time}).", { n: minsUntil, time: e.time });
+            if (showNotification(e.title, body, `vellumic-task-${e.id}`)) sent.add(e.id);
           }
         }
       }

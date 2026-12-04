@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import {
   BookOpen,
   CalendarDays,
+  Camera,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -31,9 +32,10 @@ import {
   monthGrid,
   startOfMonth,
   toKey,
-  WEEKDAYS_LETTER,
+  weekdays,
   type DateKey,
 } from "@/lib/dates";
+import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { MOODS, categoryColor, type JournalEntry } from "@/lib/mock-data";
 import {
@@ -49,6 +51,8 @@ import { timeRange } from "@/lib/time";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Card, PageSkeleton } from "@/components/shell/ui";
+import { PhotoField, StoredImage } from "@/components/ui/photo-field";
+import { removeAttachment } from "@/lib/attachments";
 
 export function JournalView() {
   const store = useVellumicData();
@@ -64,8 +68,8 @@ const circleBtn =
   "grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink/80 transition-colors hover:bg-panel hover:text-ink disabled:pointer-events-none disabled:opacity-35";
 
 const longDate = (k: DateKey) =>
-  fromKey(k).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-const shortDate = (k: DateKey) => fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  fromKey(k).toLocaleDateString(currentLocale(), { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const shortDate = (k: DateKey) => fromKey(k).toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric" });
 
 export function JournalScreen({ store, initialDate }: { store: VellumicStore; initialDate: DateKey }) {
   const { todayKey, journal, events } = store;
@@ -73,6 +77,7 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
   const setDateKey = (k: DateKey) => setDateKeyRaw(k > todayKey ? todayKey : k);
   const isToday = dateKey === todayKey;
   const entry = journal[dateKey];
+  const { t } = useT();
 
   const dayEvents = events
     .filter((e) => e.date === dateKey)
@@ -83,14 +88,14 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
       {/* Header */}
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">Journal</h1>
+          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">{t("Journal")}</h1>
           <p className="mt-1 text-sm text-muted">
-            {isToday ? "Today · " : ""}
+            {isToday ? `${t("Today")} · ` : ""}
             {longDate(dateKey)}
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <button type="button" aria-label="Previous day" onClick={() => setDateKey(toKey(addDays(fromKey(dateKey), -1)))} className={circleBtn}>
+          <button type="button" aria-label={t("Previous day")} onClick={() => setDateKey(toKey(addDays(fromKey(dateKey), -1)))} className={circleBtn}>
             <ChevronLeft className="size-[18px]" />
           </button>
           <button
@@ -99,11 +104,11 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
             disabled={isToday}
             className="h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:bg-panel disabled:opacity-35"
           >
-            Today
+            {t("Today")}
           </button>
           <button
             type="button"
-            aria-label="Next day"
+            aria-label={t("Next day")}
             onClick={() => setDateKey(toKey(addDays(fromKey(dateKey), 1)))}
             disabled={isToday}
             className={circleBtn}
@@ -131,6 +136,13 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
               onEdit={store.editJournalText}
               onSave={store.saveJournalText}
             />
+            <PhotoCard
+              path={entry?.imagePath}
+              onChange={async (path) => {
+                const ok = await store.setJournalImage(dateKey, path ?? null);
+                if (!ok && path) void removeAttachment(path);
+              }}
+            />
           </div>
 
           {/* ---------------- right: context ---------------- */}
@@ -138,7 +150,7 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
             <StatsRow journal={journal} todayKey={todayKey} />
             <MonthCard dateKey={dateKey} todayKey={todayKey} journal={journal} onPick={setDateKey} />
 
-            <Card title={isToday ? "Today in your calendar" : "That day in your calendar"} icon={CalendarDays}>
+            <Card title={isToday ? t("Today in your calendar") : t("That day in your calendar")} icon={CalendarDays}>
               {dayEvents.length ? (
                 <ul className="space-y-1.5">
                   {dayEvents.map((e) => {
@@ -160,7 +172,7 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
                   })}
                 </ul>
               ) : (
-                <Empty>Nothing on the calendar for this day.</Empty>
+                <Empty>{t("Nothing on the calendar for this day.")}</Empty>
               )}
             </Card>
 
@@ -175,7 +187,16 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
 
 // ------------------------------------------------------------------ pieces
 
+function PhotoCard({ path, onChange }: { path?: string; onChange: (path: string | undefined) => void }) {
+  return (
+    <Card title="Photo of the day" icon={Camera}>
+      <PhotoField value={path} onChange={onChange} />
+    </Card>
+  );
+}
+
 function Empty({ children }: { children: React.ReactNode }) {
+  // Callers pass text that is already translated.
   return <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
 }
 
@@ -194,9 +215,10 @@ function WeekStrip({
   const sel = fromKey(dateKey);
   const start = addDays(sel, -sel.getDay());
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  const { t, locale } = useT();
   return (
     <div className="flex items-center gap-2 rounded-3xl border border-line bg-surface p-3 md:p-4">
-      <button type="button" aria-label="Previous week" onClick={() => onPick(toKey(addDays(sel, -7)))} className={cn(circleBtn, "size-9")}>
+      <button type="button" aria-label={t("Previous week")} onClick={() => onPick(toKey(addDays(sel, -7)))} className={cn(circleBtn, "size-9")}>
         <ChevronLeft className="size-4" />
       </button>
       <div className="grid flex-1 grid-cols-7 gap-1 text-center">
@@ -213,10 +235,10 @@ function WeekStrip({
               disabled={future}
               onClick={() => onPick(k)}
               aria-pressed={isSel}
-              aria-label={`${d.toDateString()}${written ? ", written" : ""}`}
+              aria-label={`${d.toLocaleDateString(locale, { dateStyle: "full" })}${written ? `, ${t("written")}` : ""}`}
               className="group flex flex-col items-center gap-1.5 disabled:opacity-35"
             >
-              <span className="text-[11px] font-semibold text-muted">{WEEKDAYS_LETTER[i]}</span>
+              <span className="text-[11px] font-semibold text-muted">{weekdays("narrow")[i]}</span>
               <span
                 className={cn(
                   "relative grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors min-[400px]:size-9 sm:size-10 sm:text-sm md:size-11",
@@ -238,7 +260,7 @@ function WeekStrip({
       </div>
       <button
         type="button"
-        aria-label="Next week"
+        aria-label={t("Next week")}
         onClick={() => onPick(toKey(addDays(sel, 7)))}
         disabled={toKey(addDays(start, 7)) > todayKey}
         className={cn(circleBtn, "size-9")}
@@ -258,9 +280,10 @@ function MoodCard({
   isToday: boolean;
   onPick: (m: (typeof MOODS)[number]["value"]) => void;
 }) {
+  const { t } = useT();
   return (
-    <Card title={`How did ${isToday ? "today" : "this day"} feel?`} icon={Sparkles}>
-      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Mood">
+    <Card title={isToday ? t("How did today feel?") : t("How did this day feel?")} icon={Sparkles}>
+      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label={t("Mood")}>
         {MOODS.map((m) => {
           const active = entry?.mood === m.value;
           return (
@@ -276,7 +299,7 @@ function MoodCard({
               )}
             >
               <span className={cn("text-2xl transition-transform md:text-3xl", active ? "scale-110" : "opacity-70 grayscale-[30%]")}>{m.emoji}</span>
-              <span className="text-[11px] font-semibold">{m.label}</span>
+              <span className="text-[11px] font-semibold">{t(m.label)}</span>
             </button>
           );
         })}
@@ -299,6 +322,7 @@ function JournalEditor({
   onSave: (date: DateKey, text: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState(initial);
+  const { t } = useT();
   const [status, setStatus] = useState<SaveState>("idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [promptIndex, setPromptIndex] = useState(() => Math.max(0, PROMPTS.indexOf(promptFor(dateKey))));
@@ -306,7 +330,7 @@ function JournalEditor({
   const area = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
-  const prompt = PROMPTS[promptIndex % PROMPTS.length];
+  const prompt = t(PROMPTS[promptIndex % PROMPTS.length]);
 
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
@@ -316,7 +340,7 @@ function JournalEditor({
     setStatus("saving");
     const ok = await onSave(dateKey, value);
     setStatus(ok ? "saved" : "error");
-    if (ok) setSavedAt(new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }));
+    if (ok) setSavedAt(new Date().toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" }));
   }, [dateKey, onSave]);
 
   // Save anything still waiting when switching days, leaving the page or hiding the tab.
@@ -377,14 +401,14 @@ function JournalEditor({
           <BookOpen className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Prompt</p>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{t("Prompt")}</p>
           <p className="mt-0.5 text-[15px] font-semibold leading-snug">{prompt}</p>
           <div className="mt-2 flex gap-3 text-xs font-semibold">
             <button type="button" onClick={() => insert(`${prompt}\n`)} className="hover:underline">
-              Use this prompt
+              {t("Use this prompt")}
             </button>
             <button type="button" onClick={() => setPromptIndex((i) => i + 1)} className="flex items-center gap-1 text-muted hover:text-ink">
-              <RefreshCw className="size-3" /> Another one
+              <RefreshCw className="size-3" /> {t("Another one")}
             </button>
           </div>
         </div>
@@ -401,20 +425,20 @@ function JournalEditor({
             showTemplates ? "border-transparent bg-brand text-on-brand" : "border-line hover:border-faint",
           )}
         >
-          <LayoutTemplate className="size-3.5" /> Templates
+          <LayoutTemplate className="size-3.5" /> {t("Templates")}
         </button>
         {showTemplates &&
-          JOURNAL_TEMPLATES.map((t) => (
+          JOURNAL_TEMPLATES.map((tpl) => (
             <button
-              key={t.id}
+              key={tpl.id}
               type="button"
               onClick={() => {
-                insert(t.text);
+                insert(t(tpl.text));
                 setShowTemplates(false);
               }}
               className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold animate-in fade-in hover:bg-brand-soft"
             >
-              {t.label}
+              {t(tpl.label)}
             </button>
           ))}
       </div>
@@ -425,30 +449,30 @@ function JournalEditor({
         onChange={(e) => change(e.target.value)}
         onBlur={() => void flush()}
         maxLength={50000}
-        placeholder="Start writing… it saves automatically."
-        aria-label="Journal entry"
+        placeholder={t("Start writing… it saves automatically.")}
+        aria-label={t("Journal entry")}
         className="block min-h-[360px] w-full resize-none overflow-hidden rounded-2xl border border-line bg-panel/60 p-5 text-[15px] leading-[1.8] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
       />
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span className="tabular-nums">
-          {words} {words === 1 ? "word" : "words"}
-          {words > 0 && ` · ${minutes} min read`}
+          {t(words === 1 ? "{n} word" : "{n} words", { n: words })}
+          {words > 0 && ` · ${t("{n} min read", { n: minutes })}`}
         </span>
         <span className="flex items-center gap-1.5" aria-live="polite">
           {status === "saving" && (
             <>
-              <LoaderCircle className="size-3.5 animate-spin" /> Saving…
+              <LoaderCircle className="size-3.5 animate-spin" /> {t("Saving…")}
             </>
           )}
           {status === "saved" && (
             <>
-              <Check className="size-3.5" /> Saved{savedAt ? ` at ${savedAt}` : ""}
+              <Check className="size-3.5" /> {savedAt ? t("Saved at {time}", { time: savedAt }) : t("Saved")}
             </>
           )}
           {status === "error" && (
             <span className="flex items-center gap-1.5 text-[var(--ev-health)]">
-              <CloudAlert className="size-3.5" /> Not saved. Keep typing to retry.
+              <CloudAlert className="size-3.5" /> {t("Not saved. Keep typing to retry.")}
             </span>
           )}
         </span>
@@ -460,6 +484,7 @@ function JournalEditor({
 function StatsRow({ journal, todayKey }: { journal: Record<DateKey, JournalEntry>; todayKey: DateKey }) {
   const total = Object.values(journal).filter(hasEntry).length;
   const words = Object.values(journal).reduce((n, j) => n + wordCount(j.excerpt ?? ""), 0);
+  const { t } = useT();
   const stats = [
     { label: "Streak", value: currentStreak(journal, todayKey), icon: Flame },
     { label: "Best", value: longestStreak(journal), icon: Trophy },
@@ -472,7 +497,7 @@ function StatsRow({ journal, todayKey }: { journal: Record<DateKey, JournalEntry
         <div key={label} className="rounded-2xl border border-line bg-surface px-2 py-3 text-center">
           <Icon className="mx-auto mb-1 size-4 text-muted" />
           <div className="text-lg font-extrabold leading-tight tabular-nums">{value}</div>
-          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{t(label)}</div>
         </div>
       ))}
     </div>
@@ -500,6 +525,7 @@ function MonthCard({
 
   const days = monthGrid(month);
   const written = days.filter((d) => isSameMonth(d, month) && hasEntry(journal[toKey(d)])).length;
+  const { t, locale } = useT();
 
   return (
     <Card
@@ -507,12 +533,12 @@ function MonthCard({
       icon={CalendarDays}
       action={
         <div className="flex gap-1">
-          <button type="button" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))} className="grid size-8 place-items-center rounded-full hover:bg-panel">
+          <button type="button" aria-label={t("Previous month")} onClick={() => setMonth((m) => addMonths(m, -1))} className="grid size-8 place-items-center rounded-full hover:bg-panel">
             <ChevronLeft className="size-4" />
           </button>
           <button
             type="button"
-            aria-label="Next month"
+            aria-label={t("Next month")}
             onClick={() => setMonth((m) => addMonths(m, 1))}
             disabled={toKey(addMonths(month, 1)) > todayKey}
             className="grid size-8 place-items-center rounded-full hover:bg-panel disabled:opacity-30"
@@ -523,7 +549,7 @@ function MonthCard({
       }
     >
       <div className="grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS_LETTER.map((d, i) => (
+        {weekdays("narrow").map((d, i) => (
           <span key={i} className="pb-1 text-[11px] font-semibold text-muted">
             {d}
           </span>
@@ -540,7 +566,7 @@ function MonthCard({
               type="button"
               disabled={future || !inMonth}
               onClick={() => onPick(k)}
-              aria-label={`${d.toDateString()}${has ? ", written" : ""}`}
+              aria-label={`${d.toLocaleDateString(locale, { dateStyle: "full" })}${has ? `, ${t("written")}` : ""}`}
               className={cn(
                 "mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full text-xs font-semibold transition-colors",
                 !inMonth && "invisible",
@@ -556,7 +582,7 @@ function MonthCard({
         })}
       </div>
       <p className="mt-3 text-center text-xs text-muted">
-        {written} {written === 1 ? "day" : "days"} written this month
+        {t(written === 1 ? "{n} day written this month" : "{n} days written this month", { n: written })}
       </p>
     </Card>
   );
@@ -577,9 +603,10 @@ function OnThisDay({
     .sort()
     .reverse()
     .slice(0, 3);
+  const { t } = useT();
   if (!past.length) return null;
   return (
-    <Card title="On this day" icon={History}>
+    <Card title={t("On this day")} icon={History}>
       <ul className="space-y-2">
         {past.map((k) => (
           <li key={k}>
@@ -606,6 +633,7 @@ function PastEntries({
   onPick: (k: DateKey) => void;
 }) {
   const [query, setQuery] = useState("");
+  const { t } = useT();
   const list = useMemo(() => {
     const q = query.trim().toLowerCase();
     return Object.keys(journal)
@@ -616,18 +644,18 @@ function PastEntries({
   }, [journal, todayKey, query]);
 
   return (
-    <Card title="Past entries" icon={BookOpen}>
+    <Card title={t("Past entries")} icon={BookOpen}>
       <div className="relative mb-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search your journal…"
-          aria-label="Search past entries"
+          placeholder={t("Search your journal…")}
+          aria-label={t("Search past entries")}
           className="h-9 w-full rounded-full border border-line bg-panel pl-9 pr-8 text-sm outline-none focus:border-brand focus:bg-surface"
         />
         {query && (
-          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
+          <button type="button" onClick={() => setQuery("")} aria-label={t("Clear search")} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
             <X className="size-3.5" />
           </button>
         )}
@@ -651,15 +679,18 @@ function PastEntries({
                   <span className="grid size-8 shrink-0 place-items-center rounded-full bg-panel text-base">{mood?.emoji ?? "·"}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-bold text-muted">{shortDate(k)}</span>
-                    <span className="line-clamp-2 text-sm">{j.excerpt || <i className="text-muted">Mood only</i>}</span>
+                    <span className="line-clamp-2 text-sm">
+                      {j.excerpt || <i className="text-muted">{j.mood ? t("Mood only") : t("Photo only")}</i>}
+                    </span>
                   </span>
+                  {j.imagePath && <StoredImage path={j.imagePath} alt="" className="size-11 shrink-0 rounded-xl" />}
                 </button>
               </li>
             );
           })}
         </ul>
       ) : (
-        <Empty>{query ? "No entries match." : "Your entries will show up here."}</Empty>
+        <Empty>{query ? t("No entries match.") : t("Your entries will show up here.")}</Empty>
       )}
     </Card>
   );

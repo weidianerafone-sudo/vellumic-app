@@ -2,7 +2,7 @@
 import { addDays, fromKey, toKey, type DateKey } from "./dates";
 import type { CalEvent, CategoryId, JournalEntry } from "./mock-data";
 
-export const hasEntry = (j?: JournalEntry) => !!(j && (j.excerpt?.trim() || j.mood));
+export const hasEntry = (j?: JournalEntry) => !!(j && (j.excerpt?.trim() || j.mood || j.imagePath));
 
 /** Days in a row with a journal entry, ending today (or yesterday if today is still empty). */
 export function currentStreak(journal: Record<DateKey, JournalEntry>, todayKey: DateKey): number {

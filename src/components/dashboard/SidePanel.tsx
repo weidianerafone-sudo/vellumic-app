@@ -10,6 +10,7 @@ import {
   type ScheduleId,
 } from "@/lib/mock-data";
 import { MiniCalendar } from "./MiniCalendar";
+import { useT } from "@/lib/i18n";
 import type { DateKey } from "@/lib/dates";
 
 type Props = {
@@ -28,6 +29,7 @@ type Props = {
 };
 
 export function SidePanel(p: Props) {
+  const { t } = useT();
   return (
     <div className="flex h-full flex-col">
       <CalendarSwitcher />
@@ -43,12 +45,12 @@ export function SidePanel(p: Props) {
       </section>
 
       <Collapsible
-        title="My Schedules"
+        title={t("My Schedules")}
         action={
           <button
             type="button"
             onClick={p.onAdd}
-            aria-label="Add a task"
+            aria-label={t("Add a task")}
             className="grid size-7 place-items-center rounded-full text-ink/80 hover:bg-line/70"
           >
             <Plus className="size-[18px]" />
@@ -77,7 +79,7 @@ export function SidePanel(p: Props) {
                   >
                     {on && <Check className="size-3" strokeWidth={3.5} />}
                   </span>
-                  <span className={on ? "text-ink" : "text-muted"}>{s.label}</span>
+                  <span className={on ? "text-ink" : "text-muted"}>{t(s.label)}</span>
                 </button>
               </li>
             );
@@ -86,7 +88,7 @@ export function SidePanel(p: Props) {
       </Collapsible>
 
       <Collapsible
-        title="Categories"
+        title={t("Categories")}
         badge={Object.values(p.categoryCounts).reduce((a, b) => a + b, 0)}
       >
         <ul className="space-y-1">
@@ -107,7 +109,7 @@ export function SidePanel(p: Props) {
                     className="size-2 rounded-full"
                     style={{ backgroundColor: c.color }}
                   />
-                  <span className="flex-1">{c.label}</span>
+                  <span className="flex-1">{t(c.label)}</span>
                   <span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-muted">
                     {p.categoryCounts[c.id]}
                   </span>
@@ -122,21 +124,18 @@ export function SidePanel(p: Props) {
 }
 
 function CalendarSwitcher() {
+  const { t } = useT();
   return (
     <div className="border-b border-line px-4 py-4">
-      <button
-        type="button"
-        className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-line/50"
-      >
+      <div className="flex w-full items-center gap-3 rounded-2xl p-2">
         <span className="grid size-11 place-items-center rounded-full bg-brand-soft text-brand">
           <CalendarDays className="size-5" />
         </span>
         <span className="flex-1">
-          <span className="block text-[15px] font-bold">My Calendar</span>
-          <span className="block text-[12.5px] text-muted">Personal, Work</span>
+          <span className="block text-[15px] font-bold">{t("My Calendar")}</span>
+          <span className="block text-[12.5px] text-muted">{t("Plans, journal and archive")}</span>
         </span>
-        <ChevronDown className="size-5 text-ink/70" />
-      </button>
+      </div>
     </div>
   );
 }
@@ -153,6 +152,7 @@ function Collapsible({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(true);
+  const { t } = useT();
   return (
     <section className="border-b border-line px-5 py-5 last:border-b-0">
       <div className="flex items-center gap-1">
@@ -160,7 +160,7 @@ function Collapsible({
         {badge !== undefined && (
           <span
             className="mr-1 rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-muted"
-            title={`${badge} items`}
+            title={t("{n} items", { n: badge })}
           >
             {badge}
           </span>
@@ -170,7 +170,7 @@ function Collapsible({
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          aria-label={open ? `Collapse ${title}` : `Expand ${title}`}
+          aria-label={open ? t("Collapse {name}", { name: title }) : t("Expand {name}", { name: title })}
           className="grid size-7 place-items-center rounded-full text-ink/80 hover:bg-line/70"
         >
           <ChevronDown

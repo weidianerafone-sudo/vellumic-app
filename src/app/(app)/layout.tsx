@@ -1,6 +1,7 @@
 import { IconRail, MobileTabBar } from "@/components/shell/IconRail";
 import { DataProvider } from "@/lib/data-store";
 import { ReminderScheduler } from "@/components/reminders/ReminderScheduler";
+import { Toaster } from "@/lib/toast";
 
 /** Shared app shell: icon rail on the left (bottom tab bar on phones). */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -14,6 +15,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
         </div>
         <MobileTabBar />
       </div>
+      <Toaster />
     </DataProvider>
   );
 }

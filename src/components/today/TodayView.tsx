@@ -17,13 +17,17 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, formatLongDay, fromKey, toKey, WEEKDAYS_LETTER, type DateKey } from "@/lib/dates";
+import { addDays, formatLongDay, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
+import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { currentStreak, firstNameFromEmail, greeting, hasEntry, isOverdue, lastNDays, promptFor } from "@/lib/stats";
 import { endOf, timeRange, toMin } from "@/lib/time";
 import { DayDetails } from "@/components/dashboard/DayDetails";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
+import { EventMeta } from "@/components/ui/event-meta";
+import { GetStarted } from "@/components/today/GetStarted";
+import { FocusTimer } from "@/components/today/FocusTimer";
 import { Card, EmptyNote, PageSkeleton, StatTile, btnPrimary, btnSecondary } from "@/components/shell/ui";
 
 export function TodayView() {
@@ -33,7 +37,7 @@ export function TodayView() {
 }
 
 const shortDay = (key: string) =>
-  fromKey(key).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  fromKey(key).toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric" });
 
 function nowTime() {
   const d = new Date();
@@ -42,6 +46,7 @@ function nowTime() {
 
 export function Today({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal, user } = store;
+  const { t } = useT();
   const [dayKey, setDayKey] = useState<DateKey>(todayKey);
   const [taskTab, setTaskTab] = useState<"open" | "done">("open");
   const isToday = dayKey === todayKey;
@@ -55,7 +60,9 @@ export function Today({ store }: { store: VellumicStore }) {
   const openTasks = dayTasks.filter((t) => !t.done);
   const doneTasks = dayTasks.filter((t) => t.done);
   const dayTags = [...new Set(dayEvents.flatMap((e) => e.tags ?? []))];
-  const important = openTasks.some((t) => t.tags?.includes("Important") || t.tags?.includes("Urgent"));
+  const important = openTasks.some(
+    (t) => t.priority === "high" || t.tags?.includes("Important") || t.tags?.includes("Urgent"),
+  );
 
   const today = fromKey(todayKey);
   const overdue = events.filter((e) => isOverdue(e, todayKey)).sort((a, b) => b.date.localeCompare(a.date));
@@ -79,18 +86,18 @@ export function Today({ store }: { store: VellumicStore }) {
       {/* Greeting */}
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-          <p className="text-sm text-muted">{greeting()} · {formatLongDay(today)}</p>
+          <p className="text-sm text-muted">{t(greeting())} · {formatLongDay(today)}</p>
           <h1 className="mt-0.5 text-[26px] font-extrabold tracking-tight md:text-[32px]">
-            Hello, {name} <span aria-hidden>👋</span>
+            {t("Hello, {name}", { name })} <span aria-hidden>👋</span>
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/" className={btnSecondary}>
-            <CalendarDays className="size-4" /> Calendar
+            <CalendarDays className="size-4" /> {t("Calendar")}
           </Link>
           <Link href="/journal" className={btnPrimary}>
             <PenLine className="size-4" />
-            {wroteToday ? "Continue journal" : "Write journal"}
+            {wroteToday ? t("Continue journal") : t("Write journal")}
           </Link>
         </div>
       </header>
@@ -98,9 +105,10 @@ export function Today({ store }: { store: VellumicStore }) {
       <div className="grid gap-6 px-4 py-6 md:px-8 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         {/* ---------------- left column ---------------- */}
         <div className="min-w-0 space-y-6">
+          <GetStarted store={store} />
           {/* Manage your day */}
           <section>
-            <h2 className="mb-3 text-lg font-extrabold tracking-tight">Manage your day</h2>
+            <h2 className="mb-3 text-lg font-extrabold tracking-tight">{t("Manage your day")}</h2>
             <div className="grid grid-cols-2 gap-3">
               {(
                 [
@@ -118,7 +126,7 @@ export function Today({ store }: { store: VellumicStore }) {
                     taskTab === id ? "border-transparent bg-brand text-on-brand" : "border-line hover:border-faint",
                   )}
                 >
-                  {label}
+                  {t(label)}
                   <span
                     className={cn(
                       "grid size-10 place-items-center rounded-full text-base font-bold",
@@ -136,35 +144,36 @@ export function Today({ store }: { store: VellumicStore }) {
               <div className="mb-3 flex items-center justify-between text-xs text-muted">
                 <span className="flex items-center gap-1.5">
                   <CalendarDays className="size-3.5" />
-                  {fromKey(dayKey).toLocaleDateString("en-US", { day: "numeric", weekday: "short" })}
+                  {fromKey(dayKey).toLocaleDateString(currentLocale(), { day: "numeric", weekday: "short" })}
                 </span>
                 <Link
                   href="/"
-                  aria-label="Open calendar"
+                  aria-label={t("Open calendar")}
                   className="grid size-10 place-items-center rounded-full bg-brand text-on-brand transition-transform hover:scale-105"
                 >
                   <Plus className="size-5" />
                 </Link>
               </div>
-              <p className="text-xs font-semibold text-muted">{isToday ? "Current tasks" : "Tasks on this day"}</p>
+              <p className="text-xs font-semibold text-muted">{isToday ? t("Current tasks") : t("Tasks on this day")}</p>
               <p className="mt-1 text-[26px] font-semibold leading-tight tracking-tight md:text-[30px]">
                 {taskTab === "open" ? (
                   openTasks.length ? (
                     <>
-                      You have {openTasks.length} {openTasks.length === 1 ? "task" : "tasks"}{" "}
+                      {t(openTasks.length === 1 ? "You have {n} task" : "You have {n} tasks", { n: openTasks.length })}{" "}
                       {important && (
                         <span className="mx-0.5 inline-flex -translate-y-1 items-center rounded-full bg-[var(--ev-health)] px-2.5 py-0.5 align-middle text-xs font-bold text-white">
-                          High →
+                          {t("High")} →
                         </span>
                       )}{" "}
-                      {isToday ? "for today" : "left"}
+                      {isToday ? t("for today") : t("left")}
                     </>
                   ) : (
-                    <>All clear {isToday ? "for today" : "on this day"} ✨</>
+                    <>{isToday ? t("All clear for today") : t("All clear on this day")} ✨</>
                   )
                 ) : (
                   <>
-                    {doneTasks.length} {doneTasks.length === 1 ? "task" : "tasks"} done{doneTasks.length ? " 🎉" : ""}
+                    {t(doneTasks.length === 1 ? "{n} task done" : "{n} tasks done", { n: doneTasks.length })}
+                    {doneTasks.length ? " 🎉" : ""}
                   </>
                 )}
               </p>
@@ -190,6 +199,7 @@ export function Today({ store }: { store: VellumicStore }) {
                       <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", t.done && "text-muted line-through")}>
                         {t.title}
                       </span>
+                      <EventMeta e={t} />
                       {t.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(t)}</span>}
                     </button>
                   </li>
@@ -208,10 +218,10 @@ export function Today({ store }: { store: VellumicStore }) {
           {/* Week strip + timeline */}
           <section className="rounded-3xl border border-line bg-surface p-4 md:p-6">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-extrabold tracking-tight">Schedule</h2>
+              <h2 className="text-lg font-extrabold tracking-tight">{t("Schedule")}</h2>
               {!isToday && (
                 <button type="button" onClick={() => setDayKey(todayKey)} className="text-xs font-semibold hover:underline">
-                  Back to today
+                  {t("Back to today")}
                 </button>
               )}
             </div>
@@ -223,17 +233,19 @@ export function Today({ store }: { store: VellumicStore }) {
         {/* ---------------- right column ---------------- */}
         <div className="min-w-0 space-y-6">
           <div className="grid grid-cols-3 gap-3">
-            <StatTile icon={Flame} label="Streak" value={streak} hint={streak === 1 ? "day" : "days"} />
+            <StatTile icon={Flame} label="Streak" value={streak} hint={streak === 1 ? t("day") : t("days")} />
             <StatTile
               icon={Smile}
               label="Mood"
-              value={mood ? <span title={mood.label}>{mood.emoji}</span> : <span className="text-muted">–</span>}
-              hint={mood ? mood.label : "not set"}
+              value={mood ? <span title={t(mood.label)}>{mood.emoji}</span> : <span className="text-muted">–</span>}
+              hint={mood ? t(mood.label) : t("not set")}
             />
             <StatTile icon={CalendarClock} label="Week" value={doneThisWeek} hint="tasks done" />
           </div>
 
-          <Card title={isToday ? "Today's sheet" : shortDay(dayKey)} icon={Sparkles}>
+          <FocusTimer key={todayKey} todayKey={todayKey} />
+
+          <Card title={isToday ? t("Today's sheet") : shortDay(dayKey)} icon={Sparkles}>
             <DayDetails
               events={dayEvents}
               journal={journal[dayKey]}
@@ -246,18 +258,18 @@ export function Today({ store }: { store: VellumicStore }) {
           </Card>
 
           <Card title="Journal prompt" icon={BookOpen}>
-            <p className="text-[15px] font-semibold leading-snug">{promptFor(todayKey)}</p>
+            <p className="text-[15px] font-semibold leading-snug">{t(promptFor(todayKey))}</p>
             <Link href="/journal" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold hover:underline">
-              {wroteToday ? "Keep writing" : "Start writing"} <ArrowRight className="size-4" />
+              {wroteToday ? t("Keep writing") : t("Start writing")} <ArrowRight className="size-4" />
             </Link>
           </Card>
 
           {overdue.length > 0 && (
-            <Card title={`Overdue (${overdue.length})`} icon={AlarmClock}>
+            <Card title={t("Overdue ({n})", { n: overdue.length })} icon={AlarmClock}>
               <TaskList items={overdue.slice(0, 5)} onToggle={store.toggleDone} />
               {overdue.length > 5 && (
                 <Link href="/reminders" className="mt-2 block text-xs font-semibold hover:underline">
-                  See all {overdue.length}
+                  {t("See all {n}", { n: overdue.length })}
                 </Link>
               )}
             </Card>
@@ -268,7 +280,7 @@ export function Today({ store }: { store: VellumicStore }) {
             icon={CalendarClock}
             action={
               <Link href="/reminders" className="text-xs font-semibold hover:underline">
-                All
+                {t("All")}
               </Link>
             }
           >
@@ -284,7 +296,7 @@ export function Today({ store }: { store: VellumicStore }) {
             icon={Sparkles}
             action={
               <Link href="/archive" className="text-xs font-semibold hover:underline">
-                Archive
+                {t("Archive")}
               </Link>
             }
           >
@@ -340,6 +352,7 @@ function WeekStrip({
   events: CalEvent[];
   journal: VellumicStore["journal"];
 }) {
+  const { t } = useT();
   const sel = fromKey(dayKey);
   const start = addDays(sel, -sel.getDay());
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
@@ -349,7 +362,7 @@ function WeekStrip({
     <div className="mb-5 flex items-center gap-1">
       <button
         type="button"
-        aria-label="Previous week"
+        aria-label={t("Previous week")}
         onClick={() => onPick(toKey(addDays(sel, -7)))}
         className="hidden size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-panel hover:text-ink sm:grid"
       >
@@ -366,10 +379,10 @@ function WeekStrip({
               type="button"
               onClick={() => onPick(k)}
               aria-pressed={isSel}
-              aria-label={d.toDateString()}
+              aria-label={d.toLocaleDateString(currentLocale(), { dateStyle: "full" })}
               className="group flex flex-col items-center gap-1.5"
             >
-              <span className="text-[11px] font-semibold text-muted">{WEEKDAYS_LETTER[i]}</span>
+              <span className="text-[11px] font-semibold text-muted">{weekdays("narrow")[i]}</span>
               <span
                 className={cn(
                   "relative grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors min-[400px]:size-9 sm:size-10 sm:text-sm md:size-11",
@@ -388,7 +401,7 @@ function WeekStrip({
       </div>
       <button
         type="button"
-        aria-label="Next week"
+        aria-label={t("Next week")}
         onClick={() => onPick(toKey(addDays(sel, 7)))}
         className="hidden size-8 shrink-0 place-items-center rounded-full text-muted hover:bg-panel hover:text-ink sm:grid"
       >
@@ -408,6 +421,7 @@ function Timeline({
   isToday: boolean;
   onToggle: (id: string) => void;
 }) {
+  const { t } = useT();
   const timed = events.filter((e) => e.time);
   const allDay = events.filter((e) => !e.time);
   const nowRef = useRef<HTMLDivElement>(null);
@@ -446,7 +460,7 @@ function Timeline({
                 {showNow && (
                   <div ref={nowRef} className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-[var(--ev-health)]">
                     <span className="size-2 rounded-full bg-[var(--ev-health)]" />
-                    Now
+                    {t("Now")}
                     <span className="h-px flex-1 bg-[var(--ev-health)]" />
                   </div>
                 )}
@@ -460,9 +474,9 @@ function Timeline({
       </ol>
       {events.length === 0 && (
         <p className="mt-2 text-center text-sm text-muted">
-          Nothing scheduled.{" "}
+          {t("Nothing scheduled.")}{" "}
           <Link href="/" className="font-semibold text-ink hover:underline">
-            Plan something
+            {t("Plan something")}
           </Link>
         </p>
       )}
@@ -474,6 +488,7 @@ function Timeline({
 function Pill({ e, onToggle }: { e: CalEvent; onToggle: (id: string) => void }) {
   const Icon = KIND_ICON[e.kind];
   const cat = categoryOf(e.category);
+  const { t } = useT();
   return (
     <div
       className={cn(
@@ -487,7 +502,7 @@ function Pill({ e, onToggle }: { e: CalEvent; onToggle: (id: string) => void }) 
           type="button"
           role="checkbox"
           aria-checked={!!e.done}
-          aria-label={e.done ? "Mark as not done" : "Mark as done"}
+          aria-label={e.done ? t("Mark as not done") : t("Mark as done")}
           onClick={() => onToggle(e.id)}
           className="grid size-8 shrink-0 place-items-center rounded-full text-white"
           style={{ backgroundColor: cat.color }}
@@ -500,12 +515,13 @@ function Pill({ e, onToggle }: { e: CalEvent; onToggle: (id: string) => void }) 
         </span>
       )}
       <span className={cn("min-w-0 flex-1 truncate text-sm font-semibold", e.done && "line-through")}>{e.title}</span>
+      <EventMeta e={e} className="hidden sm:inline-flex" />
       {e.time ? (
         <span className="shrink-0 rounded-full bg-brand px-3 py-1 text-[11px] font-semibold tabular-nums text-on-brand">
           {timeRange(e)}
         </span>
       ) : (
-        <span className="shrink-0 rounded-full bg-panel px-3 py-1 text-[11px] font-semibold text-muted">All day</span>
+        <span className="shrink-0 rounded-full bg-panel px-3 py-1 text-[11px] font-semibold text-muted">{t("All day")}</span>
       )}
     </div>
   );
@@ -525,6 +541,7 @@ function TaskList({ items, onToggle }: { items: CalEvent[]; onToggle: (id: strin
           >
             <span className="size-[18px] shrink-0 rounded-full border-2 border-faint" />
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.title}</span>
+            <EventMeta e={t} />
             <span className="shrink-0 text-xs text-muted">{shortDay(t.date)}</span>
             <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(t.category) }} />
           </button>

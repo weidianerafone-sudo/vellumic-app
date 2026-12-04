@@ -7,6 +7,7 @@ import { CATEGORIES, SCHEDULES, type CategoryId, type Mood, type ScheduleId } fr
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { EventManager } from "@/components/ui/event-manager";
 import { SidePanel } from "./SidePanel";
+import { useT } from "@/lib/i18n";
 
 /** Waits until the shared data is ready, then shows the calendar. */
 export function CalendarApp() {
@@ -26,6 +27,7 @@ const ALL_TYPES = () => new Set<ScheduleId>(SCHEDULES.map((s) => s.id));
 const ALL_CATEGORIES = () => new Set<CategoryId>(CATEGORIES.map((c) => c.id));
 
 function CalendarDashboard({ store }: { store: VellumicStore }) {
+  const { t } = useT();
   // ---- data (saved in Supabase; see lib/data-store.tsx) ----
   const { todayKey, events, journal, addEvent, updateEvent, deleteEvent, setMood } = store;
   const isEmpty = events.length === 0 && Object.keys(journal).length === 0;
@@ -94,7 +96,7 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
       </aside>
 
       {/* Same panel as a drawer on tablets / phones */}
-      <Overlay open={drawerOpen} onClose={() => setDrawerOpen(false)} side="left" label="Calendar panel">
+      <Overlay open={drawerOpen} onClose={() => setDrawerOpen(false)} side="left" label={t("Calendar panel")}>
         {sidePanel}
       </Overlay>
 
@@ -108,8 +110,8 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
           onDateChange={changeDate}
           journal={showJournal ? journal : null}
           onEventCreate={(day, e) => void addEvent(day, e)}
-          onEventUpdate={(id, patch) => void updateEvent(id, patch)}
-          onEventDelete={(id) => void deleteEvent(id)}
+          onEventUpdate={(id, patch, scope) => void updateEvent(id, patch, scope)}
+          onEventDelete={(id, scope) => void deleteEvent(id, scope)}
           dayKey={panelKey}
           onDayKeyChange={(key) => {
             setPanelKey(key);
@@ -181,13 +183,14 @@ function Overlay({
 /** Shown to new users whose calendar is still empty. */
 function WelcomeBanner({ onLoadSample }: { onLoadSample: () => Promise<void> }) {
   const [loading, setLoading] = useState(false);
+  const { t } = useT();
   return (
     <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-brand-soft p-4 sm:flex-row sm:items-center md:mx-6 lg:mx-8">
       <Sparkles className="hidden size-5 shrink-0 text-brand sm:block" />
       <p className="flex-1 text-sm">
-        <span className="font-bold">Welcome to Vellumic!</span>{" "}
+        <span className="font-bold">{t("Welcome to Vellumic!")}</span>{" "}
         <span className="text-muted">
-          Click &ldquo;New event&rdquo; or the + on any day to add something. Or load some sample data to explore.
+          {t("Click “New event” or the + on any day to add something. Or load some sample data to explore.")}
         </span>
       </p>
       <button
@@ -201,7 +204,7 @@ function WelcomeBanner({ onLoadSample }: { onLoadSample: () => Promise<void> }) 
         className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-60"
       >
         {loading && <LoaderCircle className="size-4 animate-spin" />}
-        Load sample data
+        {t("Load sample data")}
       </button>
     </div>
   );

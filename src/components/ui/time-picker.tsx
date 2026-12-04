@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Clock, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useT } from "@/lib/i18n";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -25,7 +26,7 @@ export function TimePicker({
   id,
   value,
   onChange,
-  placeholder = "Pick a time",
+  placeholder,
   after,
   clearLabel,
   disabled,
@@ -42,6 +43,7 @@ export function TimePicker({
   portal?: boolean;
   step?: number;
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -74,7 +76,7 @@ export function TimePicker({
         >
           <Clock className="size-4 shrink-0 text-muted" />
           <span className={cn("min-w-0 flex-1 truncate tabular-nums", value ? "font-semibold" : "text-muted")}>
-            {value || placeholder}
+            {value || placeholder || t("Pick a time")}
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted" />
         </button>
@@ -95,29 +97,29 @@ export function TimePicker({
             <X className="size-3.5 text-muted" /> {clearLabel}
           </button>
         )}
-        <div ref={listRef} className="scroll-slim max-h-60 overflow-y-auto overscroll-contain" role="listbox" aria-label="Times">
-          {options.map((t) => {
-            const sel = t === value;
+        <div ref={listRef} className="scroll-slim max-h-60 overflow-y-auto overscroll-contain" role="listbox" aria-label={t("Times")}>
+          {options.map((time) => {
+            const sel = time === value;
             return (
               <button
-                key={t}
+                key={time}
                 type="button"
                 role="option"
                 aria-selected={sel}
-                data-time={t}
+                data-time={time}
                 data-selected={sel}
                 onClick={() => {
-                  onChange(t);
+                  onChange(time);
                   setOpen(false);
                 }}
                 className={cn(
                   "flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm tabular-nums transition-colors",
                   sel ? "bg-brand font-bold text-on-brand" : "hover:bg-brand-soft",
-                  t.endsWith(":00") && !sel && "font-semibold",
+                  time.endsWith(":00") && !sel && "font-semibold",
                 )}
               >
-                <span>{t}</span>
-                {after && <span className={cn("text-xs", sel ? "opacity-80" : "text-muted")}>{duration(after, t)}</span>}
+                <span>{time}</span>
+                {after && <span className={cn("text-xs", sel ? "opacity-80" : "text-muted")}>{duration(after, time)}</span>}
               </button>
             );
           })}

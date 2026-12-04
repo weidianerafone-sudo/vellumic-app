@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 
 /** Pages anyone can open without signing in. */
-const PUBLIC_PATHS = ["/login", "/auth", "/privacy"];
+const PUBLIC_PATHS = ["/welcome", "/login", "/auth", "/privacy"];
 
 /**
  * Runs before every page request:
@@ -64,8 +64,12 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   };
 
+  // Signed-out visitors see the landing page at "/", and the login page elsewhere.
+  if (!signedIn && pathname === "/") {
+    return redirectTo("/welcome");
+  }
   if (!signedIn && !isPublic && !isApi) {
-    return redirectTo("/login", pathname !== "/" ? pathname : undefined);
+    return redirectTo("/login", pathname);
   }
   if (signedIn && pathname === "/login") {
     return redirectTo("/");

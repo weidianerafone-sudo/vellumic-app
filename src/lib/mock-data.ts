@@ -11,6 +11,7 @@ import {
   toKey,
   type DateKey,
 } from "./dates";
+import type { Repeat } from "./repeat";
 
 export type ScheduleId =
   | "tasks"
@@ -40,12 +41,30 @@ export type CalEvent = {
   kind: EventKind;
   category: CategoryId;
   done?: boolean;
+  /** Tasks only. */
+  priority?: Priority;
+  /** Tasks only: checklist steps. */
+  subtasks?: Subtask[];
+  /** Tasks only: copies made by one repeat setting share this id. */
+  seriesId?: string;
+  repeat?: Repeat;
+  /** Archive items: photo in the private storage bucket. */
+  imagePath?: string;
 };
+
+export type Priority = "low" | "medium" | "high";
+export type Subtask = { id: string; text: string; done: boolean };
+
+export const PRIORITIES: { id: Priority; label: string; color: string }[] = [
+  { id: "low", label: "Low", color: "var(--ev-personal)" },
+  { id: "medium", label: "Medium", color: "var(--ev-study)" },
+  { id: "high", label: "High", color: "var(--ev-health)" },
+];
 
 /** Tags offered in the event editor and filters. */
 export const TAGS = ["Important", "Urgent", "Meeting", "Deep work", "Errand", "Social"];
 
-export type JournalEntry = { mood?: Mood; excerpt?: string };
+export type JournalEntry = { mood?: Mood; excerpt?: string; /** Photo in the private storage bucket. */ imagePath?: string };
 
 export const SCHEDULES: { id: ScheduleId; label: string }[] = [
   { id: "tasks", label: "Tasks" },

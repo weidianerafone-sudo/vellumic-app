@@ -2,6 +2,20 @@
 
 A calm personal workspace: an interactive **calendar** for tasks and daily logs, a **daily journal**, a searchable **archive** of moments, finished projects and findings, **insights**, **reminders**, and AI search and reviews powered by Google Gemini.
 
+## Features
+
+- Calendar with month, week, day and list views; drag to reschedule (long-press on touch screens)
+- Tasks with checklists, priorities and repeats (daily, weekdays, weekly, monthly; edit one or all later ones)
+- Undo after deleting, from the toast
+- Daily journal with mood, templates, prompts and a photo of the day; photos on archive items too (private storage)
+- Today page with a getting-started checklist and a focus timer
+- Export to Google Calendar / Apple Calendar / Outlook (`.ics`)
+- Installable app (PWA) with an offline page
+- Sign in with email or Google; forgot password; change email or password; delete account
+- English and Indonesian (switch in the top bar or Settings)
+- Error reports from the browser go to the `client_errors` table (no journal content)
+- Public landing page at `/welcome`
+
 Live: https://vellumic-app.vercel.app
 
 ## Tech
@@ -32,12 +46,15 @@ Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
 
 ```
 src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, reminders, search, settings
-src/app/login/        sign in / create account
+src/app/welcome/      public landing page
+src/app/login/        sign in / create account / forgot password
+src/app/reset-password/  choose a new password from the email link
 src/app/privacy/      privacy policy (public)
 src/app/auth/         email-link handlers (/auth/callback, /auth/confirm)
 src/app/api/ai/       Gemini routes: ask, summary (require login)
 src/components/       UI, grouped by page; shared primitives in components/ui
 src/lib/data-store.tsx  loads and saves the signed-in user's data (Supabase)
+src/lib/i18n*.ts(x)   English / Indonesian: wrap text in t("…"), translations in i18n-id.ts
 src/lib/supabase/     browser, server and proxy clients + generated types
 src/proxy.ts          refreshes the session and sends signed-out visitors to /login
 supabase/migrations/  database schema, security policies and hardening
@@ -56,4 +73,6 @@ supabase/migrations/  database schema, security policies and hardening
 npx vercel@latest deploy --prod
 ```
 
-Set the same environment variables in Vercel → Project → Settings → Environment Variables, and add the live URL to Supabase → Authentication → URL Configuration (Site URL and Redirect URLs).
+Set the same environment variables in Vercel → Project → Settings → Environment Variables, and add the live URL to Supabase → Authentication → URL Configuration (Site URL, and Redirect URLs such as `https://vellumic-app.vercel.app/**`).
+
+For Google sign-in, turn on the Google provider in Supabase → Authentication → Sign In / Providers (and allow manual identity linking so email users can connect Google later).

@@ -15,6 +15,7 @@ import {
   type Mood,
 } from "@/lib/mock-data";
 import { KIND_ICON } from "./EventPill";
+import { useT } from "@/lib/i18n";
 
 const ARCHIVE_LABEL = { moments: "Moment", projects: "Project", findings: "Finding" } as const;
 
@@ -43,19 +44,20 @@ export function DayDetails({
   const archive = events.filter(
     (e) => e.kind === "moments" || e.kind === "projects" || e.kind === "findings",
   );
-  const doneCount = tasks.filter((t) => t.done).length;
+  const doneCount = tasks.filter((x) => x.done).length;
+  const { t } = useT();
 
   return (
     <div className="space-y-6">
       {/* Journal */}
       <section className="rounded-2xl border border-line bg-panel p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold">Journal</h3>
+          <h3 className="text-sm font-bold">{t("Journal")}</h3>
           <Link href="/journal" className="text-xs font-semibold text-brand hover:underline">
-            {journal?.excerpt ? "Open entry" : "Write entry"}
+            {journal?.excerpt ? t("Open entry") : t("Write entry")}
           </Link>
         </div>
-        <div className="mb-3 flex justify-between gap-1" role="radiogroup" aria-label="Mood">
+        <div className="mb-3 flex justify-between gap-1" role="radiogroup" aria-label={t("Mood")}>
           {MOODS.map((m) => {
             const active = journal?.mood === m.value;
             return (
@@ -64,7 +66,8 @@ export function DayDetails({
                 type="button"
                 role="radio"
                 aria-checked={active}
-                title={m.label}
+                title={t(m.label)}
+                aria-label={t(m.label)}
                 onClick={() => onSetMood(m.value)}
                 className={cn(
                   "grid size-10 place-items-center rounded-xl text-xl transition-all",
@@ -79,39 +82,42 @@ export function DayDetails({
           })}
         </div>
         <p className="text-[13.5px] leading-relaxed text-muted">
-          {journal?.excerpt ?? "Nothing written yet. How did the day go?"}
+          {journal?.excerpt ?? t("Nothing written yet. How did the day go?")}
         </p>
       </section>
 
       {/* Tasks */}
       <section>
-        <SectionTitle title="Tasks" meta={tasks.length ? `${doneCount}/${tasks.length} done` : undefined} />
+        <SectionTitle
+          title={t("Tasks")}
+          meta={tasks.length ? t("{done}/{total} done", { done: doneCount, total: tasks.length }) : undefined}
+        />
         <ul className="space-y-1">
-          {tasks.map((t) => (
-            <li key={t.id} className="group flex items-center rounded-xl hover:bg-panel">
+          {tasks.map((task) => (
+            <li key={task.id} className="group flex items-center rounded-xl hover:bg-panel">
               <button
                 type="button"
                 role="checkbox"
-                aria-checked={!!t.done}
-                onClick={() => onToggleDone(t.id)}
+                aria-checked={!!task.done}
+                onClick={() => onToggleDone(task.id)}
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-2 text-left"
               >
                 <span
                   className={cn(
                     "grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
-                    t.done ? "border-transparent text-white" : "border-faint",
+                    task.done ? "border-transparent text-white" : "border-faint",
                   )}
-                  style={t.done ? { backgroundColor: categoryColor(t.category) } : undefined}
+                  style={task.done ? { backgroundColor: categoryColor(task.category) } : undefined}
                 >
-                  {t.done && <Check className="size-3" strokeWidth={3.5} />}
+                  {task.done && <Check className="size-3" strokeWidth={3.5} />}
                 </span>
-                <span className={cn("flex-1 text-sm font-medium", t.done && "text-muted line-through")}>
-                  {t.title}
+                <span className={cn("flex-1 text-sm font-medium", task.done && "text-muted line-through")}>
+                  {task.title}
                 </span>
-                {t.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(t)}</span>}
-                <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(t.category) }} />
+                {task.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(task)}</span>}
+                <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(task.category) }} />
               </button>
-              <DeleteButton label={t.title} onClick={() => onDelete(t.id)} />
+              <DeleteButton label={task.title} onClick={() => onDelete(task.id)} />
             </li>
           ))}
         </ul>
@@ -120,7 +126,7 @@ export function DayDetails({
 
       {/* Daily log */}
       <section>
-        <SectionTitle title="Daily log" />
+        <SectionTitle title={t("Daily log")} />
         {logs.length > 0 && (
           <ol className="relative mb-2 ml-2 space-y-3 border-l-2 border-line pl-4">
             {logs.map((l) => (
@@ -135,13 +141,13 @@ export function DayDetails({
             ))}
           </ol>
         )}
-        <QuickInput placeholder="What did you work on?" onSubmit={onAddLog} />
+        <QuickInput placeholder={t("What did you work on?")} onSubmit={onAddLog} />
       </section>
 
       {/* Archive */}
       {archive.length > 0 && (
         <section>
-          <SectionTitle title="Saved to archive" />
+          <SectionTitle title={t("Saved to archive")} />
           <ul className="space-y-2">
             {archive.map((a) => {
               const Icon = KIND_ICON[a.kind]!;
@@ -156,7 +162,7 @@ export function DayDetails({
                   <span className="flex-1">
                     <span className="block text-sm font-semibold">{a.title}</span>
                     <span className="block text-xs text-muted">
-                      {ARCHIVE_LABEL[a.kind as keyof typeof ARCHIVE_LABEL]}
+                      {t(ARCHIVE_LABEL[a.kind as keyof typeof ARCHIVE_LABEL])}
                     </span>
                   </span>
                   <DeleteButton label={a.title} onClick={() => onDelete(a.id)} />
@@ -172,11 +178,12 @@ export function DayDetails({
 
 /** Small bin icon that appears when hovering a row (always visible on touch screens). */
 export function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
+  const { t } = useT();
   return (
     <button
       type="button"
-      aria-label={`Delete "${label}"`}
-      title="Delete"
+      aria-label={t("Delete “{name}”", { name: label })}
+      title={t("Delete")}
       onClick={(e) => {
         e.stopPropagation();
         onClick();
@@ -199,9 +206,10 @@ function SectionTitle({ title, meta }: { title: string; meta?: string }) {
 
 function AddTask({ onAdd }: { onAdd: (title: string, category: CategoryId) => void }) {
   const [category, setCategory] = useState<CategoryId>("work");
+  const { t } = useT();
   return (
     <div className="mt-2 space-y-2">
-      <QuickInput placeholder="Add a task and press Enter" onSubmit={(t) => onAdd(t, category)} />
+      <QuickInput placeholder={t("Add a task and press Enter")} onSubmit={(title) => onAdd(title, category)} />
       <div className="flex flex-wrap gap-1.5 px-1">
         {CATEGORIES.map((c) => (
           <button
@@ -215,7 +223,7 @@ function AddTask({ onAdd }: { onAdd: (title: string, category: CategoryId) => vo
             )}
           >
             <span className="size-1.5 rounded-full" style={{ backgroundColor: c.color }} />
-            {c.label}
+            {t(c.label)}
           </button>
         ))}
       </div>

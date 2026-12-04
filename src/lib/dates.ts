@@ -1,3 +1,4 @@
+import { currentLocale } from "./i18n-core";
 /** A calendar day written as "YYYY-MM-DD" (local time). */
 export type DateKey = string;
 
@@ -42,15 +43,19 @@ export function monthGrid(month: Date): Date[] {
   return Array.from({ length: cells }, (_, i) => addDays(start, i));
 }
 
-export const WEEKDAYS_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export const WEEKDAYS_LETTER = ["S", "M", "T", "W", "T", "F", "S"];
+/** Weekday names, Sunday first, in the chosen language ("short" = Sun, "narrow" = S). */
+export function weekdays(style: "short" | "narrow"): string[] {
+  const locale = currentLocale();
+  // 2023-01-01 was a Sunday.
+  return Array.from({ length: 7 }, (_, i) => new Date(2023, 0, 1 + i).toLocaleDateString(locale, { weekday: style }));
+}
 
 export function formatMonth(d: Date): string {
-  return d.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+  return d.toLocaleDateString(currentLocale(), { month: "long", year: "numeric" });
 }
 
 export function formatLongDay(d: Date): string {
-  return d.toLocaleDateString("en-US", {
+  return d.toLocaleDateString(currentLocale(), {
     weekday: "long",
     month: "long",
     day: "numeric",

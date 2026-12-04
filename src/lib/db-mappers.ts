@@ -3,7 +3,22 @@
  */
 import type { TableRow } from "./supabase/database.types";
 import type { DateKey } from "./dates";
-import type { CalEvent, EventKind, JournalEntry, Mood } from "./mock-data";
+import type { CalEvent, EventKind, JournalEntry, Mood, Priority, Subtask } from "./mock-data";
+import type { Repeat } from "./repeat";
+import type { Json } from "./supabase/database.types";
+
+const PRIORITY_IDS = ["low", "medium", "high"];
+const REPEAT_IDS = ["daily", "weekdays", "weekly", "monthly"];
+
+/** Checklist from the database, ignoring anything malformed. */
+function readSubtasks(v: Json): Subtask[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((x) => {
+    if (!x || typeof x !== "object" || Array.isArray(x)) return [];
+    const { id, text, done } = x as Record<string, unknown>;
+    return typeof id === "string" && typeof text === "string" ? [{ id, text, done: done === true }] : [];
+  });
+}
 
 export type ArchiveKind = "moments" | "projects" | "findings";
 
@@ -37,6 +52,10 @@ export function taskToEvent(r: TableRow<"tasks">): CalEvent {
     kind: "tasks",
     category: r.category,
     done: r.done,
+    priority: r.priority && PRIORITY_IDS.includes(r.priority) ? (r.priority as Priority) : undefined,
+    subtasks: readSubtasks(r.subtasks),
+    seriesId: r.series_id ?? undefined,
+    repeat: r.repeat && REPEAT_IDS.includes(r.repeat) ? (r.repeat as Repeat) : undefined,
   };
 }
 
@@ -62,6 +81,7 @@ export function archiveToEvent(r: TableRow<"archive_items">): CalEvent {
     notes: r.description ?? undefined,
     tags: r.tags ?? [],
     pinned: r.pinned,
+    imagePath: r.image_path ?? undefined,
     kind: KIND_FROM_TYPE[r.type],
     category: r.category,
   };
@@ -78,6 +98,10 @@ export function taskColumns(e: Partial<CalEvent>) {
     ...(e.tags !== undefined && { tags: e.tags }),
     ...(e.category !== undefined && { category: e.category }),
     ...(e.done !== undefined && { done: e.done }),
+    ...("priority" in e && { priority: e.priority ?? null }),
+    ...(e.subtasks !== undefined && { subtasks: e.subtasks as unknown as Json }),
+    ...("seriesId" in e && { series_id: e.seriesId ?? null }),
+    ...("repeat" in e && { repeat: e.repeat ?? null }),
   };
 }
 
@@ -98,6 +122,7 @@ export function archiveColumns(e: Partial<CalEvent>) {
     ...(e.title !== undefined && { title: e.title }),
     ...(e.date !== undefined && { date: e.date }),
     ...(e.pinned !== undefined && { pinned: e.pinned }),
+    ...("imagePath" in e && { image_path: e.imagePath ?? null }),
     ...("notes" in e && { description: e.notes || null }),
     ...(e.tags !== undefined && { tags: e.tags }),
     ...(e.category !== undefined && { category: e.category }),
@@ -110,6 +135,7 @@ export function journalRowsToMap(rows: TableRow<"journal_entries">[]) {
     map[r.date] = {
       ...(r.mood ? { mood: r.mood as Mood } : {}),
       ...(r.content ? { excerpt: r.content } : {}),
+      ...(r.image_path ? { imagePath: r.image_path } : {}),
     };
   }
   return map;

@@ -12,6 +12,7 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } 
 import Link from "next/link";
 import { endOf } from "@/lib/time";
 import {
+  CalendarArrowDown,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
@@ -35,9 +36,10 @@ import {
   isSameMonth,
   monthGrid,
   toKey,
-  WEEKDAYS_SHORT,
+  weekdays,
   type DateKey,
 } from "@/lib/dates";
+import { currentLocale, useT, type T } from "@/lib/i18n";
 import {
   CATEGORIES,
   MOODS,
@@ -51,25 +53,27 @@ import {
   type Mood,
   type ScheduleId,
 } from "@/lib/mock-data";
-import type { EventPatch, NewEvent } from "@/lib/data-store";
+import type { EventPatch, NewEvent, SeriesScope } from "@/lib/data-store";
+import { EventMeta } from "@/components/ui/event-meta";
+import { downloadIcs } from "@/lib/ics";
+import { toast } from "@/lib/toast";
+import {
+  EventEditor,
+  draftFromEvent,
+  draftToFields,
+  newDraft,
+  repeatOf,
+  TYPE_LABEL,
+  type DeleteScope,
+  type Draft,
+} from "@/components/ui/event-editor";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/ui/date-picker";
-import { TimePicker } from "@/components/ui/time-picker";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -92,8 +96,8 @@ export interface EventManagerProps {
   /** Journal entries, to show a mood dot on each day. Pass null to hide. */
   journal?: Record<DateKey, JournalEntry> | null;
   onEventCreate: (date: DateKey, e: NewEvent) => void;
-  onEventUpdate: (id: string, patch: EventPatch) => void;
-  onEventDelete: (id: string) => void;
+  onEventUpdate: (id: string, patch: EventPatch, scope?: SeriesScope) => void;
+  onEventDelete: (id: string, scope?: SeriesScope) => void;
   /** The day whose sheet is open (controlled), or null. Clicking a day opens it. */
   dayKey: DateKey | null;
   onDayKeyChange: (key: DateKey | null) => void;
@@ -119,13 +123,6 @@ const toMin = (t?: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3
 const fromMin = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
 const isArchive = (k: EventKind) => k === "moments" || k === "projects" || k === "findings";
 
-const TYPE_LABEL: Record<EventKind, string> = {
-  tasks: "Task",
-  log: "Daily log",
-  moments: "Moment",
-  projects: "Project",
-  findings: "Finding",
-};
 const EVENT_TYPES = SCHEDULES.filter((s) => s.id !== "journal");
 
 /** Start and end in minutes after midnight (end defaults to +1h, or +30m for logs). */
@@ -136,8 +133,8 @@ function span(e: CalEvent): [number, number] {
   return [start, Math.min(end, 24 * 60)];
 }
 
-function durationLabel(e: CalEvent) {
-  if (!e.time) return "All day";
+function durationLabel(e: CalEvent, t: T) {
+  if (!e.time) return t("All day");
   const [s, en] = span(e);
   const mins = en - s;
   const h = Math.floor(mins / 60);
@@ -182,43 +179,31 @@ function readDraggedId(ev: DragEvent) {
 
 // ------------------------------------------------------------------ main
 
-type Draft = {
-  id?: string;
-  title: string;
-  kind: EventKind;
-  date: DateKey;
-  time: string;
-  endTime: string;
-  category: CategoryId;
-  notes: string;
-  tags: string[];
-  done: boolean;
-};
-
 export function EventManager(p: EventManagerProps) {
+  const { t } = useT();
   const [view, setView] = useState<CalendarView>(() =>
     typeof window !== "undefined" && window.innerWidth < 640 ? "list" : (p.defaultView ?? "month"),
   );
   const [query, setQuery] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
   const [hover, setHover] = useState<{ e: CalEvent; rect: DOMRect } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return p.events.filter((e) => {
-      if (tags.length && !e.tags?.some((t) => tags.includes(t))) return false;
+      if (tags.length && !e.tags?.some((tag) => tags.includes(tag))) return false;
       if (!q) return true;
       return (
         e.title.toLowerCase().includes(q) ||
         e.notes?.toLowerCase().includes(q) ||
-        e.tags?.some((t) => t.toLowerCase().includes(q)) ||
-        TYPE_LABEL[e.kind].toLowerCase().includes(q)
+        e.tags?.some((tag) => tag.toLowerCase().includes(q)) ||
+        TYPE_LABEL[e.kind].toLowerCase().includes(q) ||
+        t(TYPE_LABEL[e.kind]).toLowerCase().includes(q)
       );
     });
-  }, [p.events, query, tags]);
+  }, [p.events, query, tags, t]);
 
   const byDay = useMemo(() => {
     const map = new Map<DateKey, CalEvent[]>();
@@ -228,7 +213,7 @@ export function EventManager(p: EventManagerProps) {
     return map;
   }, [filtered]);
 
-  const typeOff = EVENT_TYPES.length - EVENT_TYPES.filter((t) => p.types.has(t.id)).length;
+  const typeOff = EVENT_TYPES.length - EVENT_TYPES.filter((x) => p.types.has(x.id)).length;
   const catOff = CATEGORIES.length - p.categories.size;
   const hasFilters = typeOff > 0 || catOff > 0 || tags.length > 0 || !!query;
 
@@ -240,81 +225,185 @@ export function EventManager(p: EventManagerProps) {
 
   const title =
     view === "day"
-      ? p.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+      ? p.date.toLocaleDateString(currentLocale(), { weekday: "long", month: "long", day: "numeric" })
       : view === "week"
-        ? weekTitle(p.date)
-        : p.date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        ? weekTitle(p.date, currentLocale())
+        : p.date.toLocaleDateString(currentLocale(), { month: "long", year: "numeric" });
 
   // ---- create / edit ----
   function openCreate(date: DateKey, time?: string) {
-    setFormError(null);
-    setDraft({
-      title: "",
-      kind: "tasks",
-      date,
-      time: time ?? "",
-      endTime: time ? fromMin(Math.min(toMin(time) + 60, 23 * 60 + 59)) : "",
-      category: "work",
-      notes: "",
-      tags: [],
-      done: false,
-    });
+    setHover(null);
+    setDraft(newDraft(date, time));
   }
 
   function openEdit(e: CalEvent) {
+    // A finished touch drag also fires a click: don't open the editor for it.
+    if (touch.current.justDropped) return;
     setHover(null);
-    setFormError(null);
-    setDraft({
-      id: e.id,
-      title: e.title,
-      kind: e.kind,
-      date: e.date,
-      time: e.time ?? "",
-      endTime: e.endTime ?? "",
-      category: e.category,
-      notes: e.notes ?? "",
-      tags: e.tags ?? [],
-      done: !!e.done,
-    });
+    setDraft(draftFromEvent(e));
   }
 
-  function save() {
-    if (!draft) return;
-    const t = draft.title.trim();
-    if (!t) return setFormError("Please give it a title.");
-    if (!draft.date) return setFormError("Please pick a date.");
-    const timed = !isArchive(draft.kind) && !!draft.time;
-    if (timed && draft.endTime && draft.endTime <= draft.time) return setFormError("End time must be after start time.");
-    const fields = {
-      title: t,
-      kind: draft.kind,
-      category: draft.category,
-      time: timed ? draft.time : undefined,
-      endTime: timed && draft.endTime ? draft.endTime : undefined,
-      notes: draft.notes.trim() || undefined,
-      tags: draft.tags,
-      ...(draft.kind === "tasks" ? { done: draft.done } : {}),
-    };
-    if (draft.id) p.onEventUpdate(draft.id, { ...fields, date: draft.date });
-    else p.onEventCreate(draft.date, fields);
+  function save(d: Draft, scope: DeleteScope) {
+    const fields = draftToFields(d);
+    if (d.id) p.onEventUpdate(d.id, { ...fields, date: d.date }, { series: scope === "following" });
+    else p.onEventCreate(d.date, { ...fields, ...repeatOf(d) });
     setDraft(null);
   }
 
-  // ---- drag & drop ----
+  // ---- drag & drop (mouse: native drag; touch: press and hold, then move) ----
+  function moveToDay(id: string, key: DateKey) {
+    const e = p.events.find((x) => x.id === id);
+    if (e && e.date !== key) p.onEventUpdate(id, { date: key });
+  }
+
+  /** Drop in the hour grid: snap to 30 minutes and keep the duration. */
+  function moveToTime(id: string, key: DateKey, clientY: number, column: HTMLElement) {
+    const e = p.events.find((x) => x.id === id);
+    if (!e) return;
+    if (isArchive(e.kind)) return moveToDay(id, key);
+    const rect = column.getBoundingClientRect();
+    const minutes = Math.max(0, Math.min(23 * 60 + 30, Math.round(((clientY - rect.top) / HOUR_PX) * 2) * 30));
+    const [s, en] = e.time ? span(e) : [0, 60];
+    const start = fromMin(minutes);
+    const end = fromMin(Math.min(minutes + (en - s), 23 * 60 + 59));
+    if (e.date === key && e.time === start && e.endTime === end) return;
+    p.onEventUpdate(id, { date: key, time: start, endTime: end });
+  }
+
+  const root = useRef<HTMLDivElement>(null);
+  const touch = useRef<{
+    id: string | null;
+    x: number;
+    y: number;
+    timer: ReturnType<typeof setTimeout> | null;
+    active: boolean;
+    justDropped: boolean;
+  }>({ id: null, x: 0, y: 0, timer: null, active: false, justDropped: false });
+  const [ghost, setGhost] = useState<{ e: CalEvent; x: number; y: number } | null>(null);
+
+  /** The drop zone under a finger, if any. */
+  function zoneAt(x: number, y: number) {
+    const el = document.elementFromPoint(x, y) as HTMLElement | null;
+    const time = el?.closest<HTMLElement>("[data-drop-time]");
+    if (time) return { key: time.dataset.dropTime as DateKey, time: time as HTMLElement | null, el };
+    const day = el?.closest<HTMLElement>("[data-drop-day]");
+    if (day) return { key: day.dataset.dropDay as DateKey, time: null, el };
+    return null;
+  }
+
+  // Touch moves are handled on the calendar itself, not passively, so the page
+  // doesn't scroll while an item is being dragged.
+  useEffect(() => {
+    const node = root.current;
+    if (!node) return;
+    const t = touch.current;
+    let scrollBy = 0;
+    let scroller: HTMLElement | null = null;
+    let frame = 0;
+    const autoScroll = () => {
+      if (scroller && scrollBy) scroller.scrollTop += scrollBy;
+      frame = t.active ? requestAnimationFrame(autoScroll) : 0;
+    };
+    const cancel = () => {
+      if (t.timer) clearTimeout(t.timer);
+      t.timer = null;
+      t.id = null;
+      t.active = false;
+      scrollBy = 0;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      setGhost(null);
+      setDragOverKey(null);
+    };
+    const onMove = (ev: TouchEvent) => {
+      if (!t.id) return;
+      const point = ev.touches[0];
+      if (!point) return;
+      if (!t.active) {
+        // Moved before the hold finished: this is a scroll, not a drag.
+        if (Math.hypot(point.clientX - t.x, point.clientY - t.y) > 10) cancel();
+        return;
+      }
+      if (ev.cancelable) ev.preventDefault();
+      if (!frame) frame = requestAnimationFrame(autoScroll);
+      setGhost((g) => (g ? { ...g, x: point.clientX, y: point.clientY } : g));
+      const zone = zoneAt(point.clientX, point.clientY);
+      setDragOverKey(zone ? (zone.time ? `${zone.key}-t` : zone.key) : null);
+      // Scroll the hour grid (or list) when the finger nears its edge.
+      scroller = zone?.el?.closest<HTMLElement>(".overflow-y-auto, .overflow-auto") ?? null;
+      scrollBy = 0;
+      if (scroller) {
+        const r = scroller.getBoundingClientRect();
+        if (point.clientY < r.top + 48) scrollBy = -8;
+        else if (point.clientY > r.bottom - 48) scrollBy = 8;
+      }
+    };
+    const onEnd = (ev: TouchEvent) => {
+      if (!t.id) return;
+      if (t.active) {
+        const point = ev.changedTouches[0];
+        const id = t.id;
+        const zone = point ? zoneAt(point.clientX, point.clientY) : null;
+        if (zone && point) {
+          if (zone.time) moveToTime(id, zone.key, point.clientY, zone.time);
+          else moveToDay(id, zone.key);
+        }
+        t.justDropped = true;
+        setTimeout(() => (t.justDropped = false), 400);
+      }
+      cancel();
+    };
+    node.addEventListener("touchmove", onMove, { passive: false });
+    node.addEventListener("touchend", onEnd);
+    node.addEventListener("touchcancel", cancel);
+    return () => {
+      node.removeEventListener("touchmove", onMove);
+      node.removeEventListener("touchend", onEnd);
+      node.removeEventListener("touchcancel", cancel);
+      cancel();
+    };
+    // moveToDay/moveToTime read the latest props through p; re-binding on every change is fine.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.events]);
+
   function dragProps(e: CalEvent) {
+    const movable = !e.id.startsWith("temp-");
     return {
-      draggable: !e.id.startsWith("temp-"),
+      draggable: movable,
       onDragStart: (ev: DragEvent) => {
         setHover(null);
         ev.dataTransfer.setData("text/vellumic-event", e.id);
         ev.dataTransfer.effectAllowed = "move";
       },
       onDragEnd: () => setDragOverKey(null),
+      onTouchStart: (ev: React.TouchEvent) => {
+        const point = ev.touches[0];
+        if (!movable || !point || ev.touches.length > 1) return;
+        const t = touch.current;
+        if (t.timer) clearTimeout(t.timer);
+        t.id = e.id;
+        t.x = point.clientX;
+        t.y = point.clientY;
+        t.active = false;
+        t.timer = setTimeout(() => {
+          t.timer = null;
+          t.active = true;
+          setHover(null);
+          setGhost({ e, x: t.x, y: t.y });
+          // Browsers only allow a buzz after the page has been tapped once.
+          if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(12);
+        }, 380);
+      },
+      // Long-press would otherwise open the phone's context menu.
+      onContextMenu: (ev: React.MouseEvent) => {
+        if (touch.current.id) ev.preventDefault();
+      },
     };
   }
 
   function dropOnDay(key: DateKey) {
     return {
+      "data-drop-day": key,
       onDragOver: (ev: DragEvent) => {
         ev.preventDefault();
         setDragOverKey(key);
@@ -323,16 +412,14 @@ export function EventManager(p: EventManagerProps) {
       onDrop: (ev: DragEvent) => {
         ev.preventDefault();
         setDragOverKey(null);
-        const id = readDraggedId(ev);
-        const e = p.events.find((x) => x.id === id);
-        if (e && e.date !== key) p.onEventUpdate(id, { date: key });
+        moveToDay(readDraggedId(ev), key);
       },
     };
   }
 
-  /** Drop in the hour grid: snap to 30 minutes and keep the duration. */
   function dropOnTime(key: DateKey) {
     return {
+      "data-drop-time": key,
       onDragOver: (ev: DragEvent) => {
         ev.preventDefault();
         setDragOverKey(`${key}-t`);
@@ -341,16 +428,7 @@ export function EventManager(p: EventManagerProps) {
       onDrop: (ev: DragEvent) => {
         ev.preventDefault();
         setDragOverKey(null);
-        const id = readDraggedId(ev);
-        const e = p.events.find((x) => x.id === id);
-        if (!e) return;
-        if (isArchive(e.kind)) return p.onEventUpdate(id, { date: key });
-        const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-        const minutes = Math.max(0, Math.min(23 * 60 + 30, Math.round(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30));
-        const [s, en] = e.time ? span(e) : [0, 60];
-        const start = fromMin(minutes);
-        const end = fromMin(Math.min(minutes + (en - s), 23 * 60 + 59));
-        p.onEventUpdate(id, { date: key, time: start, endTime: end });
+        moveToTime(readDraggedId(ev), key, ev.clientY, ev.currentTarget as HTMLElement);
       },
     };
   }
@@ -361,12 +439,27 @@ export function EventManager(p: EventManagerProps) {
   const shared = { byDay, dragProps, openEdit, showHover, hideHover: () => setHover(null), dragOverKey };
 
   return (
-    <div className={cn("flex min-h-0 flex-col", p.className)}>
+    <div ref={root} className={cn("flex min-h-0 flex-col", p.className)}>
+      {ghost && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed z-[60] w-44 -translate-x-1/2 -translate-y-[130%] rotate-[-3deg] animate-in zoom-in-95"
+          style={{ left: ghost.x, top: ghost.y }}
+        >
+          <div
+            className="flex items-center gap-1.5 truncate rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow-[0_16px_32px_-8px_rgb(0_0_0/0.45)] ring-2 ring-white/70"
+            style={{ backgroundColor: categoryColor(ghost.e.category) }}
+          >
+            {ghost.e.time && <span className="opacity-80 tabular-nums">{ghost.e.time}</span>}
+            <span className="truncate">{ghost.e.title}</span>
+          </div>
+        </div>
+      )}
       {/* ---------------- toolbar ---------------- */}
       <div className="space-y-3 border-b border-line px-4 py-4 md:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
           {p.onOpenSidebar && (
-            <Button variant="outline" size="icon" onClick={p.onOpenSidebar} aria-label="Open calendar panel" className="lg:hidden">
+            <Button variant="outline" size="icon" onClick={p.onOpenSidebar} aria-label={t("Open calendar panel")} className="lg:hidden">
               <PanelLeft className="h-4 w-4" />
             </Button>
           )}
@@ -378,20 +471,20 @@ export function EventManager(p: EventManagerProps) {
             trigger={
               <>
                 <h1 className="min-w-0 truncate text-[22px] font-extrabold tracking-tight md:text-[28px]">
-                  {view === "list" ? `${title} · List` : title}
+                  {view === "list" ? `${title} · ${t("List")}` : title}
                 </h1>
                 <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180" />
               </>
             }
           />
           <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label="Previous" className="h-9 w-9">
+            <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label={t("Previous")} className="h-9 w-9">
               <ChevronLeft className="h-4 w-4" />
             </Button>
             <Button variant="outline" size="sm" onClick={() => p.onDateChange(fromKey(p.todayKey))}>
-              Today
+              {t("Today")}
             </Button>
-            <Button variant="outline" size="icon" onClick={() => navigate(1)} aria-label="Next" className="h-9 w-9">
+            <Button variant="outline" size="icon" onClick={() => navigate(1)} aria-label={t("Next")} className="h-9 w-9">
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -400,14 +493,14 @@ export function EventManager(p: EventManagerProps) {
             {/* Phones: dropdown */}
             <div className="sm:hidden">
               <Select value={view} onValueChange={(v) => setView(v as CalendarView)}>
-                <SelectTrigger className="h-9 w-[118px]" aria-label="View">
+                <SelectTrigger className="h-9 w-[118px]" aria-label={t("View")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {VIEWS.map(({ id, label, icon: Icon }) => (
                     <SelectItem key={id} value={id}>
                       <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4" /> {label}
+                        <Icon className="h-4 w-4" /> {t(label)}
                       </span>
                     </SelectItem>
                   ))}
@@ -429,13 +522,32 @@ export function EventManager(p: EventManagerProps) {
                   )}
                 >
                   <Icon className="h-3.5 w-3.5" />
-                  <span className="hidden md:inline">{label}</span>
+                  <span className="hidden md:inline">{t(label)}</span>
                 </button>
               ))}
             </div>
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-9"
+              disabled={!filtered.length}
+              aria-label={t("Export to Google Calendar (.ics)")}
+              title={t("Export what you see to Google Calendar (.ics)")}
+              onClick={() => {
+                downloadIcs(filtered, `vellumic-${p.todayKey}.ics`);
+                toast({
+                  message: t(filtered.length === 1 ? "Calendar file downloaded ({n} item)" : "Calendar file downloaded ({n} items)", {
+                    n: filtered.length,
+                  }),
+                  tone: "success",
+                });
+              }}
+            >
+              <CalendarArrowDown className="size-4" />
+            </Button>
             <Button onClick={() => openCreate(p.dayKey ?? (view === "day" ? toKey(p.date) : p.todayKey))} className="h-9">
               <Plus className="h-4 w-4" />
-              <span className="hidden sm:inline">New event</span>
+              <span className="hidden sm:inline">{t("New event")}</span>
             </Button>
           </div>
         </div>
@@ -447,15 +559,15 @@ export function EventManager(p: EventManagerProps) {
             <Input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search events, notes or tags…"
-              aria-label="Search events"
+              placeholder={t("Search events, notes or tags…")}
+              aria-label={t("Search events")}
               className="h-9 rounded-full bg-panel pl-10"
             />
             {query && (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear search"
+                aria-label={t("Clear search")}
                 className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-line hover:text-ink"
               >
                 <X className="h-3.5 w-3.5" />
@@ -463,8 +575,8 @@ export function EventManager(p: EventManagerProps) {
             )}
           </div>
           <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-            <FilterMenu label="Types" count={typeOff ? EVENT_TYPES.length - typeOff : 0}>
-              <DropdownMenuLabel>Show types</DropdownMenuLabel>
+            <FilterMenu label={t("Types")} count={typeOff ? EVENT_TYPES.length - typeOff : 0}>
+              <DropdownMenuLabel>{t("Show types")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {SCHEDULES.map((s) => (
                 <DropdownMenuCheckboxItem
@@ -473,12 +585,12 @@ export function EventManager(p: EventManagerProps) {
                   onCheckedChange={() => p.onToggleType(s.id)}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  {s.label}
+                  {t(s.label)}
                 </DropdownMenuCheckboxItem>
               ))}
             </FilterMenu>
-            <FilterMenu label="Categories" count={catOff ? p.categories.size : 0}>
-              <DropdownMenuLabel>Show categories</DropdownMenuLabel>
+            <FilterMenu label={t("Categories")} count={catOff ? p.categories.size : 0}>
+              <DropdownMenuLabel>{t("Show categories")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {CATEGORIES.map((c) => (
                 <DropdownMenuCheckboxItem
@@ -489,22 +601,22 @@ export function EventManager(p: EventManagerProps) {
                 >
                   <span className="flex items-center gap-2">
                     <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />
-                    {c.label}
+                    {t(c.label)}
                   </span>
                 </DropdownMenuCheckboxItem>
               ))}
             </FilterMenu>
-            <FilterMenu label="Tags" icon={Tag} count={tags.length}>
-              <DropdownMenuLabel>Only with tag</DropdownMenuLabel>
+            <FilterMenu label={t("Tags")} icon={Tag} count={tags.length}>
+              <DropdownMenuLabel>{t("Only with tag")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {TAGS.map((t) => (
+              {TAGS.map((tag) => (
                 <DropdownMenuCheckboxItem
-                  key={t}
-                  checked={tags.includes(t)}
-                  onCheckedChange={(on) => setTags((prev) => (on ? [...prev, t] : prev.filter((x) => x !== t)))}
+                  key={tag}
+                  checked={tags.includes(tag)}
+                  onCheckedChange={(on) => setTags((prev) => (on ? [...prev, tag] : prev.filter((x) => x !== tag)))}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  {t}
+                  {tag}
                 </DropdownMenuCheckboxItem>
               ))}
             </FilterMenu>
@@ -519,7 +631,7 @@ export function EventManager(p: EventManagerProps) {
                   p.onClearFilters();
                 }}
               >
-                <X className="h-4 w-4" /> Clear
+                <X className="h-4 w-4" /> {t("Clear")}
               </Button>
             )}
           </div>
@@ -528,22 +640,22 @@ export function EventManager(p: EventManagerProps) {
         {/* Active filter chips */}
         {(tags.length > 0 || typeOff > 0 || catOff > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
-            <span className="text-muted">Showing:</span>
+            <span className="text-muted">{t("Showing:")}</span>
             {typeOff > 0 &&
-              EVENT_TYPES.filter((t) => p.types.has(t.id)).map((t) => (
-                <Chip key={t.id} onRemove={() => p.onToggleType(t.id)}>
-                  {t.label}
+              EVENT_TYPES.filter((x) => p.types.has(x.id)).map((x) => (
+                <Chip key={x.id} onRemove={() => p.onToggleType(x.id)}>
+                  {t(x.label)}
                 </Chip>
               ))}
             {catOff > 0 &&
               CATEGORIES.filter((c) => p.categories.has(c.id)).map((c) => (
                 <Chip key={c.id} onRemove={() => p.onToggleCategory(c.id)}>
-                  <span className="size-2 rounded-full" style={{ backgroundColor: c.color }} /> {c.label}
+                  <span className="size-2 rounded-full" style={{ backgroundColor: c.color }} /> {t(c.label)}
                 </Chip>
               ))}
-            {tags.map((t) => (
-              <Chip key={t} onRemove={() => setTags((prev) => prev.filter((x) => x !== t))}>
-                #{t}
+            {tags.map((tag) => (
+              <Chip key={tag} onRemove={() => setTags((prev) => prev.filter((x) => x !== tag))}>
+                #{tag}
               </Chip>
             ))}
           </div>
@@ -620,28 +732,21 @@ export function EventManager(p: EventManagerProps) {
       />
 
       {/* ---------------- create / edit dialog ---------------- */}
-      <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
-        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
-          {draft && (
-            <EventForm
-              draft={draft}
-              todayKey={p.todayKey}
-              setDraft={setDraft}
-              error={formError}
-              onSave={save}
-              onCancel={() => setDraft(null)}
-              onDelete={
-                draft.id
-                  ? () => {
-                      p.onEventDelete(draft.id!);
-                      setDraft(null);
-                    }
-                  : undefined
+      <EventEditor
+        draft={draft}
+        setDraft={setDraft}
+        todayKey={p.todayKey}
+        onSave={save}
+        onClose={() => setDraft(null)}
+        onDelete={
+          draft?.id
+            ? (scope) => {
+                p.onEventDelete(draft.id!, { series: scope === "following" });
+                setDraft(null);
               }
-            />
-          )}
-        </DialogContent>
-      </Dialog>
+            : undefined
+        }
+      />
     </div>
   );
 }
@@ -653,13 +758,10 @@ const VIEWS: { id: CalendarView; label: string; icon: typeof CalendarIcon }[] = 
   { id: "list", label: "List", icon: List },
 ];
 
-function weekTitle(d: Date) {
+/** "Dec 1 – 7, 2026" (English) or "1–7 Des 2026" (Indonesian). */
+function weekTitle(d: Date, locale: string) {
   const s = startOfWeek(d);
-  const e = addDays(s, 6);
-  const sameMonth = s.getMonth() === e.getMonth();
-  const left = s.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-  const right = e.toLocaleDateString("en-US", sameMonth ? { day: "numeric" } : { month: "short", day: "numeric" });
-  return `${left} – ${right}, ${e.getFullYear()}`;
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).formatRange(s, addDays(s, 6));
 }
 
 function FilterMenu({
@@ -694,10 +796,11 @@ function FilterMenu({
 }
 
 function Chip({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
+  const { t } = useT();
   return (
     <Badge variant="secondary" className="gap-1.5 py-1 font-medium">
       {children}
-      <button type="button" onClick={onRemove} aria-label="Remove filter" className="text-muted hover:text-ink">
+      <button type="button" onClick={onRemove} aria-label={t("Remove filter")} className="text-muted hover:text-ink">
         <X className="h-3 w-3" />
       </button>
     </Badge>
@@ -755,6 +858,7 @@ function HoverCard({ e, rect }: { e: CalEvent; rect: DOMRect }) {
   const bottom = below ? undefined : window.innerHeight - rect.top + 6;
   const cat = categoryOf(e.category);
   const Icon = KIND_ICON[e.kind] ?? Check;
+  const { t, locale } = useT();
   return (
     <div className="pointer-events-none fixed z-50 animate-in fade-in zoom-in-95 duration-150" style={{ left, top, bottom, width }}>
       <Card className="space-y-2.5 p-3.5 shadow-[0_20px_50px_-15px_rgb(0_0_0/0.4)]">
@@ -765,37 +869,40 @@ function HoverCard({ e, rect }: { e: CalEvent; rect: DOMRect }) {
           <div className="min-w-0">
             <p className={cn("text-sm font-bold leading-snug", e.done && "line-through opacity-70")}>{e.title}</p>
             <p className="text-[11px] text-muted">
-              {TYPE_LABEL[e.kind]} · {cat.label}
-              {e.kind === "tasks" ? (e.done ? " · Done" : " · Open") : ""}
+              {t(TYPE_LABEL[e.kind])} · {t(cat.label)}
+              {e.kind === "tasks" ? ` · ${e.done ? t("Done") : t("Open")}` : ""}
             </p>
           </div>
         </div>
         <p className="flex items-center gap-1.5 text-xs text-muted">
           <Clock className="size-3.5" />
-          {fromKey(e.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {durationLabel(e)}
+          {fromKey(e.date).toLocaleDateString(locale, { weekday: "short", month: "short", day: "numeric" })} · {durationLabel(e, t)}
         </p>
         {e.notes && <p className="line-clamp-3 text-xs leading-relaxed">{e.notes}</p>}
         {!!e.tags?.length && (
           <div className="flex flex-wrap gap-1">
-            {e.tags.map((t) => (
-              <Badge key={t} variant="outline" className="h-5 px-2 text-[10px]">
-                {t}
+            {e.tags.map((tag) => (
+              <Badge key={tag} variant="outline" className="h-5 px-2 text-[10px]">
+                {tag}
               </Badge>
             ))}
           </div>
         )}
-        <p className="text-[10px] text-faint">Click to edit · drag to move</p>
+        <EventMeta e={e} />
+        <p className="text-[10px] text-faint">{t("Click to edit · drag to move")}</p>
       </Card>
     </div>
   );
 }
 
+/** A small coloured dot on days with a journal entry (colour = mood). */
 function MoodDot({ entry }: { entry?: JournalEntry }) {
+  const { t } = useT();
   if (!entry || (!entry.mood && !entry.excerpt)) return null;
   const mood = entry.mood ? MOODS[entry.mood - 1] : undefined;
   return (
     <span
-      title={`Journal written${mood ? ` · ${mood.label}` : ""}`}
+      title={`${t("Journal written")}${mood ? ` · ${t(mood.label)}` : ""}`}
       className="size-1.5 rounded-full"
       style={{ backgroundColor: mood?.color ?? "var(--muted)" }}
     />
@@ -822,10 +929,11 @@ function MonthView({
 }) {
   const days = monthGrid(month);
   const rows = days.length / 7;
+  const { t, locale } = useT();
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="grid grid-cols-7 border-b border-line bg-panel/60">
-        {WEEKDAYS_SHORT.map((d) => (
+        {weekdays("short").map((d) => (
           <div key={d} className="px-2 py-2 text-center text-[11px] font-bold uppercase tracking-wider text-muted">
             <span className="hidden sm:inline">{d}</span>
             <span className="sm:hidden">{d[0]}</span>
@@ -846,7 +954,10 @@ function MonthView({
               {...dropOnDay(key)}
               role="button"
               tabIndex={0}
-              aria-label={`${day.toDateString()}, ${items.length} events. Open day`}
+              aria-label={t("{date}, {n} items. Open day", {
+                date: day.toLocaleDateString(locale, { dateStyle: "full" }),
+                n: items.length,
+              })}
               onClick={() => onOpenDay(key)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -884,7 +995,9 @@ function MonthView({
                   <EventChip key={e.id} e={e} shared={shared} />
                 ))}
                 {items.length > max && (
-                  <span className="px-1 text-[11px] font-semibold text-muted group-hover:text-ink">+{items.length - max} more</span>
+                  <span className="px-1 text-[11px] font-semibold text-muted group-hover:text-ink">
+                    {t("+{n} more", { n: items.length - max })}
+                  </span>
                 )}
               </div>
             </div>
@@ -920,6 +1033,7 @@ function TimeGridView({
   detailed: boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
+  const { t, locale } = useT();
   const [nowMin, setNowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
   // Ghost slot that follows the mouse in empty space: "click to add at 10:30".
   const [ghost, setGhost] = useState<{ key: DateKey; min: number } | null>(null);
@@ -954,7 +1068,7 @@ function TimeGridView({
                 key={keys[i]}
                 type="button"
                 onClick={() => onOpenDay(keys[i])}
-                aria-label={`Open ${d.toDateString()}`}
+                aria-label={t("Open {name}", { name: d.toLocaleDateString(locale, { dateStyle: "full" }) })}
                 className={cn(
                   "group flex flex-col items-center gap-0.5 border-l border-line py-2 outline-none transition-colors duration-150 hover:bg-brand-soft focus-visible:bg-brand-soft",
                   (d.getDay() === 0 || d.getDay() === 6) && "bg-panel/70",
@@ -962,7 +1076,7 @@ function TimeGridView({
                 )}
               >
                 <span className="text-[11px] font-bold uppercase tracking-wider text-muted group-hover:text-ink">
-                  {d.toLocaleDateString("en-US", { weekday: "short" })}
+                  {d.toLocaleDateString(currentLocale(), { weekday: "short" })}
                 </span>
                 <span className="relative flex items-center">
                   <span
@@ -986,8 +1100,8 @@ function TimeGridView({
         </div>
 
         <div className="grid border-t border-line" style={cols}>
-          <div className="flex items-center justify-end pr-3 text-[10px] font-semibold uppercase tracking-wider text-muted">
-            All day
+          <div className="flex items-center justify-end pr-3 text-right text-[10px] font-semibold uppercase leading-tight tracking-wider text-muted">
+            {t("All day")}
           </div>
           {keys.map((k) => {
             const items = (shared.byDay.get(k) ?? []).filter((e) => !e.time);
@@ -1163,12 +1277,12 @@ function bookedMinutes(items: CalEvent[]) {
 
 /** "3 · 2h 30m" under each day name in week/day view. */
 function DayLoad({ items, wide }: { items: CalEvent[]; wide: boolean }) {
-  if (!items.length) return <span className="mt-0.5 text-[10px] text-faint">Free</span>;
+  const { t } = useT();
+  if (!items.length) return <span className="mt-0.5 text-[10px] text-faint">{t("Free")}</span>;
   const mins = bookedMinutes(items);
   return (
     <span className="mt-0.5 text-[10px] font-semibold tabular-nums text-muted">
-      {items.length}
-      {wide ? (items.length === 1 ? " item" : " items") : ""}
+      {wide ? t(items.length === 1 ? "{n} item" : "{n} items", { n: items.length }) : items.length}
       {mins ? ` · ${fmtDuration(mins)}` : ""}
     </span>
   );
@@ -1189,9 +1303,10 @@ function DayStrip({
   const selKey = toKey(date);
   const days = Array.from({ length: 15 }, (_, i) => addDays(date, i - 7));
   const arrow = "grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink/80 hover:bg-panel";
+  const { t, locale } = useT();
   return (
     <div className="flex items-center gap-2 border-b border-line px-3 py-3 md:px-6">
-      <button type="button" aria-label="Previous week" onClick={() => onPick(addDays(date, -7))} className={arrow}>
+      <button type="button" aria-label={t("Previous week")} onClick={() => onPick(addDays(date, -7))} className={arrow}>
         <ChevronLeft className="size-4" />
       </button>
       <div className="scrollbar-hide flex flex-1 gap-1.5 overflow-x-auto">
@@ -1206,7 +1321,7 @@ function DayStrip({
               type="button"
               onClick={() => onPick(d)}
               aria-pressed={sel}
-              aria-label={d.toDateString()}
+              aria-label={d.toLocaleDateString(locale, { dateStyle: "full" })}
               className={cn(
                 "flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-2xl py-2 transition-colors",
                 sel ? "bg-brand text-on-brand shadow-md" : "hover:bg-panel",
@@ -1214,7 +1329,7 @@ function DayStrip({
               )}
             >
               <span className={cn("text-[10px] font-bold uppercase tracking-wider", sel ? "opacity-80" : "text-muted")}>
-                {d.toLocaleDateString("en-US", { weekday: "short" })}
+                {d.toLocaleDateString(currentLocale(), { weekday: "short" })}
               </span>
               <span className="text-base font-extrabold leading-none tabular-nums">{d.getDate()}</span>
               <span className="flex h-1.5 gap-0.5">
@@ -1226,7 +1341,7 @@ function DayStrip({
           );
         })}
       </div>
-      <button type="button" aria-label="Next week" onClick={() => onPick(addDays(date, 7))} className={arrow}>
+      <button type="button" aria-label={t("Next week")} onClick={() => onPick(addDays(date, 7))} className={arrow}>
         <ChevronRight className="size-4" />
       </button>
     </div>
@@ -1250,9 +1365,10 @@ function DaySummary({
   onToggleDone: (e: CalEvent) => void;
 }) {
   const tasks = events.filter((e) => e.kind === "tasks");
-  const done = tasks.filter((t) => t.done).length;
+  const done = tasks.filter((x) => x.done).length;
   const pct = tasks.length ? done / tasks.length : 0;
   const booked = bookedMinutes(events);
+  const { t, locale } = useT();
 
   // Largest free block between 08:00 and 20:00.
   const spans = events.filter((e) => e.time).map(span).sort((a, b) => a[0] - b[0]);
@@ -1272,9 +1388,9 @@ function DaySummary({
 
   return (
     <aside className="scroll-slim hidden w-[320px] shrink-0 overflow-y-auto p-5 lg:block">
-      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Day overview</p>
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">{t("Day overview")}</p>
       <h3 className="mt-0.5 text-lg font-extrabold tracking-tight">
-        {fromKey(dayKey).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+        {fromKey(dayKey).toLocaleDateString(locale, { weekday: "long", month: "short", day: "numeric" })}
       </h3>
 
       <div className="mt-4 flex items-center gap-4 rounded-3xl border border-line p-4">
@@ -1298,7 +1414,7 @@ function DaySummary({
             {done}
             <span className="text-base text-muted">/{tasks.length}</span>
           </p>
-          <p className="mt-1 text-xs text-muted">{tasks.length ? "tasks done" : "no tasks"}</p>
+          <p className="mt-1 text-xs text-muted">{tasks.length ? t("tasks done") : t("no tasks")}</p>
         </div>
       </div>
 
@@ -1310,22 +1426,22 @@ function DaySummary({
         ].map(([label, value]) => (
           <div key={label} className="rounded-2xl bg-panel px-2 py-3">
             <div className="text-base font-extrabold tabular-nums">{value}</div>
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{t(label)}</div>
           </div>
         ))}
       </div>
 
       <div className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
-        <span className="text-muted">Longest free time </span>
+        <span className="text-muted">{t("Longest free time")} </span>
         <span className="font-semibold tabular-nums">
-          {free >= 30 ? `${fromMin(best[0])} – ${fromMin(best[1])} (${fmtDuration(free)})` : "none between 08:00 and 20:00"}
+          {free >= 30 ? `${fromMin(best[0])} – ${fromMin(best[1])} (${fmtDuration(free)})` : t("none between 08:00 and 20:00")}
         </span>
       </div>
 
       <div className="mt-5 flex items-center justify-between">
-        <p className="text-sm font-bold">Agenda</p>
+        <p className="text-sm font-bold">{t("Agenda")}</p>
         <button type="button" onClick={onNew} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline">
-          <Plus className="size-3.5" /> Add
+          <Plus className="size-3.5" /> {t("Add")}
         </button>
       </div>
       {agenda.length ? (
@@ -1344,7 +1460,7 @@ function DaySummary({
                     type="button"
                     role="checkbox"
                     aria-checked={!!e.done}
-                    aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                    aria-label={e.done ? t("Mark as not done") : t("Mark as done")}
                     onClick={(ev) => {
                       ev.stopPropagation();
                       onToggleDone(e);
@@ -1358,14 +1474,14 @@ function DaySummary({
                   <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
                 )}
                 <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", e.done && "text-muted line-through")}>{e.title}</span>
-                <span className="shrink-0 text-[11px] tabular-nums text-muted">{e.time ? `${e.time}–${endOf(e)}` : "All day"}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-muted">{e.time ? `${e.time}–${endOf(e)}` : t("All day")}</span>
               </div>
             </li>
           ))}
         </ul>
       ) : (
         <p className="mt-2 rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-          Nothing planned. Click a time on the left to add something.
+          {t("Nothing planned. Click a time on the left to add something.")}
         </p>
       )}
     </aside>
@@ -1409,6 +1525,7 @@ function DaySheet({
 }) {
   const open = dayKey !== null;
   const [quick, setQuick] = useState("");
+  const { t, locale } = useT();
 
   // Escape closes the sheet, but not while the event dialog is on top of it.
   // Listen in the capture phase so this runs before the dialog closes itself.
@@ -1435,7 +1552,7 @@ function DaySheet({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Day"
+        aria-label={t("Day")}
         className={cn(
           "absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-[0_24px_60px_-12px_rgb(0_0_0/0.4)] transition-transform duration-300 ease-out sm:w-[420px]",
           open ? "translate-x-0" : "translate-x-full",
@@ -1447,35 +1564,36 @@ function DaySheet({
             <div className="flex items-center gap-2 border-b border-line px-5 py-4">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold uppercase tracking-wider text-muted">
-                  {dayKey === todayKey ? "Today" : d.toLocaleDateString("en-US", { weekday: "long" })}
+                  {dayKey === todayKey ? t("Today") : d.toLocaleDateString(locale, { weekday: "long" })}
                 </p>
                 <h2 className="text-xl font-extrabold tracking-tight">
-                  {d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+                  {d.toLocaleDateString(locale, { month: "long", day: "numeric", year: "numeric" })}
                 </h2>
               </div>
-              <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Previous day" onClick={() => onMove(-1)}>
+              <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Previous day")} onClick={() => onMove(-1)}>
                 <ChevronLeft className="h-4 w-4" />
               </Button>
-              <Button variant="outline" size="icon" className="h-9 w-9" aria-label="Next day" onClick={() => onMove(1)}>
+              <Button variant="outline" size="icon" className="h-9 w-9" aria-label={t("Next day")} onClick={() => onMove(1)}>
                 <ChevronRight className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label="Close" onClick={onClose}>
+              <Button variant="ghost" size="icon" className="h-9 w-9" aria-label={t("Close")} onClick={onClose}>
                 <X className="h-4 w-4" />
               </Button>
             </div>
 
             <div className="scroll-slim flex-1 space-y-6 overflow-y-auto p-5">
               <Button onClick={onNew} className="h-11 w-full">
-                <Plus className="h-4 w-4" /> New event on this day
+                <Plus className="h-4 w-4" /> {t("New event on this day")}
               </Button>
 
               {/* Events */}
               <section>
                 <div className="mb-2 flex items-baseline justify-between">
-                  <h3 className="text-sm font-bold">Schedule</h3>
+                  <h3 className="text-sm font-bold">{t("Schedule")}</h3>
                   <span className="text-xs text-muted">
-                    {events.length} {events.length === 1 ? "item" : "items"}
-                    {tasks.length > 0 && ` · ${tasks.filter((t) => t.done).length}/${tasks.length} tasks done`}
+                    {t(events.length === 1 ? "{n} item" : "{n} items", { n: events.length })}
+                    {tasks.length > 0 &&
+                      ` · ${t("{done}/{total} tasks done", { done: tasks.filter((x) => x.done).length, total: tasks.length })}`}
                   </span>
                 </div>
                 {sorted.length ? (
@@ -1496,7 +1614,7 @@ function DaySheet({
                                 type="button"
                                 role="checkbox"
                                 aria-checked={!!e.done}
-                                aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                                aria-label={e.done ? t("Mark as not done") : t("Mark as done")}
                                 onClick={(ev) => {
                                   ev.stopPropagation();
                                   onToggleDone(e);
@@ -1522,7 +1640,8 @@ function DaySheet({
                                 {e.title}
                               </span>
                               <span className="block text-[11px] text-muted">
-                                {TYPE_LABEL[e.kind]} · {durationLabel(e)}
+                                {t(TYPE_LABEL[e.kind])} · {durationLabel(e, t)}
+                                <EventMeta e={e} className="ml-1.5 align-middle" />
                               </span>
                             </span>
                             <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
@@ -1533,16 +1652,16 @@ function DaySheet({
                   </ul>
                 ) : (
                   <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-                    Nothing on this day yet.
+                    {t("Nothing on this day yet.")}
                   </p>
                 )}
 
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    const t = quick.trim();
-                    if (!t) return;
-                    onQuickAdd(t);
+                    const title = quick.trim();
+                    if (!title) return;
+                    onQuickAdd(title);
                     setQuick("");
                   }}
                   className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 focus-within:border-brand"
@@ -1551,8 +1670,8 @@ function DaySheet({
                   <input
                     value={quick}
                     onChange={(e) => setQuick(e.target.value)}
-                    placeholder="Quick add a task, press Enter"
-                    aria-label="Quick add a task"
+                    placeholder={t("Quick add a task, press Enter")}
+                    aria-label={t("Quick add a task")}
                     className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
                   />
                 </form>
@@ -1562,12 +1681,12 @@ function DaySheet({
               {showMood && (
                 <section className="rounded-2xl border border-line bg-panel p-4">
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="text-sm font-bold">How did this day feel?</h3>
+                    <h3 className="text-sm font-bold">{t("How did this day feel?")}</h3>
                     <Link href={`/journal?date=${dayKey}`} className="text-xs font-semibold underline-offset-2 hover:underline">
-                      {journal?.excerpt ? "Open journal" : "Write journal"}
+                      {journal?.excerpt ? t("Open journal") : t("Write journal")}
                     </Link>
                   </div>
-                  <div className="flex justify-between gap-1" role="radiogroup" aria-label="Mood">
+                  <div className="flex justify-between gap-1" role="radiogroup" aria-label={t("Mood")}>
                     {MOODS.map((m) => {
                       const active = journal?.mood === m.value;
                       return (
@@ -1576,7 +1695,8 @@ function DaySheet({
                           type="button"
                           role="radio"
                           aria-checked={active}
-                          title={m.label}
+                          title={t(m.label)}
+                          aria-label={t(m.label)}
                           onClick={() => onSetMood(m.value)}
                           className={cn(
                             "grid size-11 place-items-center rounded-xl text-xl transition-all",
@@ -1620,9 +1740,10 @@ function ListView({
     for (const e of sorted) map.set(e.date, [...(map.get(e.date) ?? []), e]);
     return [...map.entries()];
   }, [events]);
+  const { t, locale } = useT();
 
   if (!groups.length) {
-    return <div className="grid flex-1 place-items-center p-10 text-sm text-muted">No events this month.</div>;
+    return <div className="grid flex-1 place-items-center p-10 text-sm text-muted">{t("No events this month.")}</div>;
   }
 
   return (
@@ -1634,8 +1755,8 @@ function ListView({
         return (
           <section key={key} className={cn(past && "opacity-70")}>
             <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
-              {isToday && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-on-brand">Today</span>}
-              {d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+              {isToday && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-on-brand">{t("Today")}</span>}
+              {d.toLocaleDateString(locale, { weekday: "long", month: "long", day: "numeric" })}
             </h3>
             <div className="space-y-2">
               {items.map((e) => {
@@ -1654,7 +1775,7 @@ function ListView({
                         type="button"
                         role="checkbox"
                         aria-checked={!!e.done}
-                        aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                        aria-label={e.done ? t("Mark as not done") : t("Mark as done")}
                         onClick={(ev) => {
                           ev.stopPropagation();
                           onToggleDone(e);
@@ -1676,21 +1797,22 @@ function ListView({
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <p className={cn("text-sm font-semibold sm:text-[15px]", e.done && "text-muted line-through")}>{e.title}</p>
                         <Badge variant="secondary" className="shrink-0 text-[11px]">
-                          {TYPE_LABEL[e.kind]}
+                          {t(TYPE_LABEL[e.kind])}
                         </Badge>
                       </div>
                       {e.notes && <p className="mt-1 line-clamp-2 text-xs text-muted sm:text-sm">{e.notes}</p>}
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
                         <span className="flex items-center gap-1">
-                          <Clock className="size-3" /> {durationLabel(e)}
+                          <Clock className="size-3" /> {durationLabel(e, t)}
                         </span>
+                        <EventMeta e={e} />
                         <span className="flex items-center gap-1">
                           <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
-                          {CATEGORIES.find((c) => c.id === e.category)?.label}
+                          {t(categoryOf(e.category).label)}
                         </span>
-                        {e.tags?.map((t) => (
-                          <Badge key={t} variant="outline" className="h-5 px-2 text-[10px]">
-                            {t}
+                        {e.tags?.map((tag) => (
+                          <Badge key={tag} variant="outline" className="h-5 px-2 text-[10px]">
+                            {tag}
                           </Badge>
                         ))}
                       </div>
@@ -1703,203 +1825,6 @@ function ListView({
         );
       })}
     </div>
-  );
-}
-
-// ------------------------------------------------------------------ form
-
-function EventForm({
-  draft,
-  setDraft,
-  error,
-  onSave,
-  onCancel,
-  onDelete,
-  todayKey,
-}: {
-  draft: Draft;
-  todayKey: DateKey;
-  setDraft: (fn: (d: Draft | null) => Draft | null) => void;
-  error: string | null;
-  onSave: () => void;
-  onCancel: () => void;
-  onDelete?: () => void;
-}) {
-  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
-  const archive = isArchive(draft.kind);
-
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave();
-      }}
-      className="space-y-4"
-    >
-      <DialogHeader>
-        <DialogTitle>{draft.id ? "Edit event" : "New event"}</DialogTitle>
-        <DialogDescription>{draft.id ? "Change the details, then save." : "Add something to your calendar."}</DialogDescription>
-      </DialogHeader>
-
-      <div className="space-y-2">
-        <Label htmlFor="ev-title">Title</Label>
-        <Input
-          id="ev-title"
-          autoFocus
-          maxLength={300}
-          value={draft.title}
-          onChange={(e) => set("title", e.target.value)}
-          placeholder="What's happening?"
-        />
-      </div>
-
-      <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <Label htmlFor="ev-type">Type</Label>
-          <Select value={draft.kind} onValueChange={(v) => set("kind", v as EventKind)}>
-            <SelectTrigger id="ev-type">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {EVENT_TYPES.map((t) => {
-                const Icon = KIND_ICON[t.id as EventKind] ?? Check;
-                return (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="flex items-center gap-2">
-                      <Icon className="h-4 w-4" /> {TYPE_LABEL[t.id as EventKind]}
-                    </span>
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="ev-cat">Category</Label>
-          <Select value={draft.category} onValueChange={(v) => set("category", v as CategoryId)}>
-            <SelectTrigger id="ev-cat">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {CATEGORIES.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  <span className="flex items-center gap-2">
-                    <span className="size-3 rounded" style={{ backgroundColor: c.color }} /> {c.label}
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-
-      <div className="space-y-2">
-        <Label htmlFor="ev-date">Date</Label>
-        <DatePicker id="ev-date" value={draft.date} onChange={(v) => set("date", v)} todayKey={todayKey} portal={false} />
-      </div>
-
-      {!archive && (
-        <div className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <Label htmlFor="ev-start">Time</Label>
-            <span className="text-xs text-muted">{draft.time ? "Start – end" : "All day"}</span>
-          </div>
-          <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-            <TimePicker
-              id="ev-start"
-              value={draft.time}
-              placeholder="Start"
-              clearLabel="All day (no time)"
-              portal={false}
-              onChange={(v) =>
-                setDraft((d) => {
-                  if (!d) return d;
-                  if (!v) return { ...d, time: "", endTime: "" };
-                  // Keep the same length when moving the start; default to 1 hour.
-                  const len = d.time && d.endTime ? toMin(d.endTime) - toMin(d.time) : 60;
-                  return { ...d, time: v, endTime: fromMin(Math.min(toMin(v) + Math.max(len, 15), 23 * 60 + 59)) };
-                })
-              }
-            />
-            <span className="text-sm text-muted">–</span>
-            <TimePicker
-              id="ev-end"
-              value={draft.endTime}
-              placeholder="End"
-              after={draft.time || undefined}
-              disabled={!draft.time}
-              portal={false}
-              onChange={(v) => set("endTime", v)}
-            />
-          </div>
-        </div>
-      )}
-
-      <div className="space-y-2">
-        <Label htmlFor="ev-notes">Description</Label>
-        <Textarea
-          id="ev-notes"
-          rows={3}
-          maxLength={10000}
-          value={draft.notes}
-          onChange={(e) => set("notes", e.target.value)}
-          placeholder="Notes, links, details…"
-        />
-      </div>
-
-      <div className="space-y-2">
-        <Label>Tags</Label>
-        <div className="flex flex-wrap gap-1.5">
-          {TAGS.map((t) => {
-            const on = draft.tags.includes(t);
-            return (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={on}
-                onClick={() => set("tags", on ? draft.tags.filter((x) => x !== t) : [...draft.tags, t])}
-                className={cn(
-                  "rounded-full border px-2.5 py-1 text-xs font-semibold transition-all hover:scale-105",
-                  on ? "border-transparent bg-brand text-on-brand" : "border-line text-muted hover:text-ink",
-                )}
-              >
-                {t}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {draft.kind === "tasks" && (
-        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
-          <input
-            type="checkbox"
-            checked={draft.done}
-            onChange={(e) => set("done", e.target.checked)}
-            className="size-4 accent-[var(--brand)]"
-          />
-          Done
-        </label>
-      )}
-
-      {error && (
-        <p role="alert" className="text-sm font-medium text-[var(--ev-health)]">
-          {error}
-        </p>
-      )}
-
-      <DialogFooter className="pt-1">
-        {onDelete && (
-          <Button type="button" variant="destructive" onClick={onDelete} className="sm:mr-auto">
-            Delete
-          </Button>
-        )}
-        <Button type="button" variant="outline" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button type="submit">{draft.id ? "Save" : "Create"}</Button>
-      </DialogFooter>
-    </form>
   );
 }
 

@@ -18,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n";
 import { signOut, useCurrentUser } from "@/lib/data-store";
 import { ThemePicker, ThemeToggleButton } from "./ThemeControls";
 
@@ -30,7 +31,7 @@ const NAV: NavItem[] = [
   { href: "/", label: "Calendar", icon: CalendarDays, mobile: true },
   { href: "/archive", label: "Archive", icon: Archive, mobile: true },
   { href: "/reminders", label: "Reminders", icon: Bell },
-  { href: "/search", label: "Search (Ctrl+K)", icon: Search },
+  { href: "/search", label: "Search", icon: Search },
 ];
 
 /** Ctrl+K / Cmd+K opens Search from anywhere. */
@@ -55,10 +56,11 @@ function useIsActive() {
 
 /** The Vellumic logo tile. */
 export function Logo({ className, size = 40 }: { className?: string; size?: number }) {
+  const { t } = useT();
   return (
     <Link
       href="/"
-      aria-label="Vellumic home"
+      aria-label={t("Vellumic home")}
       className={cn(
         "block shrink-0 overflow-hidden rounded-[28%] shadow-[0_8px_20px_-6px_rgb(0_0_0/0.55)] ring-1 ring-black/10 transition-transform hover:scale-105",
         className,
@@ -72,11 +74,13 @@ export function Logo({ className, size = 40 }: { className?: string; size?: numb
 
 /** Desktop/tablet rail button. The current page is solid black (white in dark mode). */
 function RailLink({ href, label, icon: Icon, active }: NavItem & { active: boolean }) {
+  const { t } = useT();
+  const name = href === "/search" ? `${t(label)} (Ctrl+K)` : t(label);
   return (
     <Link
       href={href}
-      title={label}
-      aria-label={label}
+      title={name}
+      aria-label={name}
       aria-current={active ? "page" : undefined}
       className={cn(
         "relative grid size-11 place-items-center rounded-2xl transition-all duration-150",
@@ -94,10 +98,11 @@ function RailLink({ href, label, icon: Icon, active }: NavItem & { active: boole
 /** Narrow icon sidebar on desktop and tablet. */
 export function IconRail() {
   const isActive = useIsActive();
+  const { t } = useT();
   useSearchShortcut();
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("Main")}
       className="hidden w-[76px] shrink-0 flex-col items-center gap-2 border-r border-line bg-surface py-5 md:flex"
     >
       <Logo className="mb-6" />
@@ -119,6 +124,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const { t } = useT();
 
   useEffect(() => {
     if (!open) return;
@@ -135,7 +141,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
     <div ref={ref} className="relative">
       <button
         type="button"
-        aria-label="Your account"
+        aria-label={t("Your account")}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -152,11 +158,11 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
           )}
         >
           <div className="px-3 py-2">
-            <p className="truncate text-sm font-bold">{user?.name || "Your account"}</p>
+            <p className="truncate text-sm font-bold">{user?.name || t("Your account")}</p>
             <p className="truncate text-xs text-muted">{user?.email ?? "…"}</p>
           </div>
           <div className="px-3 pb-2 pt-1">
-            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">Theme</p>
+            <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted">{t("Theme")}</p>
             <ThemePicker />
           </div>
           <div className="mx-2 my-1 h-px bg-line" />
@@ -167,7 +173,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium hover:bg-panel"
           >
             <UserRound className="size-4 text-muted" />
-            Profile & settings
+            {t("Profile & settings")}
           </Link>
           <button
             type="button"
@@ -180,7 +186,7 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
             className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium hover:bg-panel"
           >
             <LogOut className="size-4 text-muted" />
-            Sign out
+            {t("Sign out")}
           </button>
         </div>
       )}
@@ -191,9 +197,10 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
 /** Bottom tab bar on phones: the current page becomes a solid pill with its name. */
 export function MobileTabBar() {
   const isActive = useIsActive();
+  const { t } = useT();
   return (
     <nav
-      aria-label="Main"
+      aria-label={t("Main")}
       className="fixed inset-x-3 bottom-3 z-30 flex h-16 items-center justify-between gap-1 rounded-[28px] border border-line bg-surface/95 px-2 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.45)] backdrop-blur md:hidden"
     >
       {NAV.filter((n) => n.mobile).map(({ href, label, icon: Icon }) => {
@@ -202,7 +209,7 @@ export function MobileTabBar() {
           <Link
             key={href}
             href={href}
-            aria-label={label}
+            aria-label={t(label)}
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all duration-200",
@@ -210,7 +217,7 @@ export function MobileTabBar() {
             )}
           >
             <Icon className="size-5 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
-            {active && <span>{label}</span>}
+            {active && <span>{t(label)}</span>}
           </Link>
         );
       })}

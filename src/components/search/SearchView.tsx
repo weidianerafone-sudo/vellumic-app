@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BookOpen, CircleCheck, Search as SearchIcon, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { fromKey } from "@/lib/dates";
+import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { MOODS, categoryColor, type CategoryId } from "@/lib/mock-data";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
@@ -61,6 +62,7 @@ function snippet(text: string, q: string, size = 140) {
 function SearchPage({ store }: { store: VellumicStore }) {
   const [q, setQ] = useState("");
   const [kind, setKind] = useState<Kind>("all");
+  const { t } = useT();
   const query = q.trim();
 
   const all = useMemo<Result[]>(() => {
@@ -76,9 +78,9 @@ function SearchPage({ store }: { store: VellumicStore }) {
         category: e.category,
         meta:
           e.kind === "tasks"
-            ? e.done ? "Task · done" : "Task"
-            : e.kind === "log" ? "Daily log"
-            : e.kind === "moments" ? "Moment" : e.kind === "projects" ? "Project" : "Finding",
+            ? e.done ? t("Task · done") : t("Task")
+            : e.kind === "log" ? t("Daily log")
+            : t(e.kind === "moments" ? "Moment" : e.kind === "projects" ? "Project" : "Finding"),
       };
     });
     for (const [date, j] of Object.entries(store.journal)) {
@@ -90,11 +92,11 @@ function SearchPage({ store }: { store: VellumicStore }) {
         date,
         href: `/journal?date=${date}`,
         icon: BookOpen,
-        meta: `Journal${j.mood ? ` · ${MOODS[j.mood - 1].emoji}` : ""}`,
+        meta: `${t("Journal")}${j.mood ? ` · ${MOODS[j.mood - 1].emoji}` : ""}`,
       });
     }
     return items.sort((a, b) => b.date.localeCompare(a.date));
-  }, [store.events, store.journal]);
+  }, [store.events, store.journal, t]);
 
   const results = all.filter(
     (r) => (kind === "all" || r.kind === kind) && (!query || r.title.toLowerCase().includes(query.toLowerCase())),
@@ -110,8 +112,8 @@ function SearchPage({ store }: { store: VellumicStore }) {
             autoFocus
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search by word, e.g. “portfolio” or “run”"
-            aria-label="Search"
+            placeholder={t("Search by word, e.g. “portfolio” or “run”")}
+            aria-label={t("Search")}
             className="h-14 w-full rounded-full border border-line bg-surface pl-14 pr-5 text-[15px] shadow-[0_1px_3px_rgb(16_24_40/0.05)] outline-none transition-colors placeholder:text-muted focus:border-brand/50"
           />
         </div>
@@ -128,19 +130,21 @@ function SearchPage({ store }: { store: VellumicStore }) {
                 kind === f.id ? "border-transparent bg-ink text-surface" : "border-line text-muted hover:text-ink",
               )}
             >
-              {f.label}
+              {t(f.label)}
             </button>
           ))}
           <Link
             href="/archive"
             className="ml-auto inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
           >
-            <Sparkles className="size-3.5" /> Ask AI instead
+            <Sparkles className="size-3.5" /> {t("Ask AI instead")}
           </Link>
         </div>
 
         <p className="text-xs text-muted" aria-live="polite">
-          {query ? `${results.length} result${results.length === 1 ? "" : "s"} for “${query}”` : `${results.length} items, newest first`}
+          {query
+            ? t(results.length === 1 ? "{n} result for “{q}”" : "{n} results for “{q}”", { n: results.length, q: query })
+            : t("{n} items, newest first", { n: results.length })}
         </p>
 
         {results.length ? (
@@ -165,7 +169,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
                       </span>
                       <span className="mt-0.5 block text-xs text-muted">
                         {r.meta} ·{" "}
-                        {fromKey(r.date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        {fromKey(r.date).toLocaleDateString(currentLocale(), { month: "short", day: "numeric", year: "numeric" })}
                       </span>
                     </span>
                   </Link>
@@ -174,7 +178,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
             })}
           </ul>
         ) : (
-          <EmptyNote>{query ? "No matches. Try another word, or ask AI." : "Nothing saved yet."}</EmptyNote>
+          <EmptyNote>{query ? t("No matches. Try another word, or ask AI.") : t("Nothing saved yet.")}</EmptyNote>
         )}
       </div>
     </div>

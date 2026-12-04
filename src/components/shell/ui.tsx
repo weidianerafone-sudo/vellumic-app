@@ -1,6 +1,15 @@
+"use client";
+
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { useT } from "@/lib/i18n";
+
+/** Text props given as plain English strings are translated here, so pages can pass t("…") or plain text. */
+function useTx() {
+  const { t } = useT();
+  return (v: ReactNode) => (typeof v === "string" ? t(v) : v);
+}
 
 /** Page title bar used by Today, Journal, Insights, etc. */
 export function PageHeader({
@@ -12,11 +21,12 @@ export function PageHeader({
   subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
+  const tx = useTx();
   return (
     <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
       <div className="min-w-0 flex-1">
-        <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">{title}</h1>
-        {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
+        <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">{tx(title)}</h1>
+        {subtitle && <p className="mt-1 text-sm text-muted">{tx(subtitle)}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
@@ -36,6 +46,7 @@ export function Card({
   className?: string;
   children: ReactNode;
 }) {
+  const tx = useTx();
   return (
     <section
       className={cn(
@@ -50,7 +61,7 @@ export function Card({
               <Icon className="size-4" />
             </span>
           )}
-          <h2 className="flex-1 text-[15px] font-bold">{title}</h2>
+          <h2 className="flex-1 text-[15px] font-bold">{tx(title)}</h2>
           {action}
         </div>
       )}
@@ -70,22 +81,24 @@ export function StatTile({
   hint?: ReactNode;
   icon: LucideIcon;
 }) {
+  const tx = useTx();
   return (
     <div className="rounded-3xl border border-line bg-surface p-4 shadow-[0_1px_3px_rgb(16_24_40/0.05)] md:p-5">
       <div className="mb-3 flex items-center gap-2 text-muted">
         <Icon className="size-4" />
-        <span className="text-xs font-semibold uppercase tracking-wider">{label}</span>
+        <span className="text-xs font-semibold uppercase tracking-wider">{tx(label)}</span>
       </div>
       <div className="text-[28px] font-extrabold leading-none tracking-tight">{value}</div>
-      {hint && <div className="mt-2 text-xs text-muted">{hint}</div>}
+      {hint && <div className="mt-2 text-xs text-muted">{tx(hint)}</div>}
     </div>
   );
 }
 
 export function EmptyNote({ children }: { children: ReactNode }) {
+  const tx = useTx();
   return (
     <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
-      {children}
+      {tx(children)}
     </p>
   );
 }

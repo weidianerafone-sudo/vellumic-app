@@ -23,7 +23,8 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, fromKey, toKey, WEEKDAYS_SHORT, type DateKey } from "@/lib/dates";
+import { addDays, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
+import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { CATEGORIES, MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
@@ -41,7 +42,7 @@ const RANGES = [7, 30, 90] as const;
 type RangeId = (typeof RANGES)[number];
 
 const fmtDay = (k: DateKey) =>
-  fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  fromKey(k).toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric" });
 
 type PeriodStats = { done: number; total: number; rate: number; avgMood: number; moodDays: number; journalDays: number };
 
@@ -63,6 +64,7 @@ function periodStats(events: CalEvent[], journal: VellumicStore["journal"], days
 export function InsightsScreen({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal } = store;
   const [range, setRange] = useState<RangeId>(30);
+  const { t } = useT();
 
   const days = useMemo(() => lastNDays(todayKey, range), [todayKey, range]);
   const prevDays = useMemo(() => lastNDays(toKey(addDays(fromKey(todayKey), -range)), range), [todayKey, range]);
@@ -76,12 +78,12 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
     <div className="scroll-slim h-full overflow-y-auto">
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">
-          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">Insights</h1>
+          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">{t("Insights")}</h1>
           <p className="mt-1 text-sm text-muted">
-            {fmtDay(days[0])} – {fmtDay(days[days.length - 1])} · compared with the {range} days before
+            {fmtDay(days[0])} – {fmtDay(days[days.length - 1])} · {t("compared with the {n} days before", { n: range })}
           </p>
         </div>
-        <div className="flex rounded-full bg-panel p-1" role="radiogroup" aria-label="Time range">
+        <div className="flex rounded-full bg-panel p-1" role="radiogroup" aria-label={t("Time range")}>
           {RANGES.map((r) => (
             <button
               key={r}
@@ -94,7 +96,7 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
                 range === r ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
               )}
             >
-              {r} days
+              {t("{n} days", { n: r })}
             </button>
           ))}
         </div>
@@ -103,27 +105,31 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
       <div className="space-y-6 px-4 py-6 md:px-8">
         {/* Headline numbers with change vs the previous period */}
         <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
-          <DeltaTile icon={CircleCheck} label="Tasks done" value={String(now.done)} hint={`of ${now.total} planned`} delta={now.done - before.done} />
-          <DeltaTile icon={Percent} label="Completion" value={`${now.rate}%`} hint="of tasks finished" delta={now.rate - before.rate} unit="pts" />
+          <DeltaTile icon={CircleCheck} label="Tasks done" value={String(now.done)} hint={t("of {n} planned", { n: now.total })} delta={now.done - before.done} />
+          <DeltaTile icon={Percent} label="Completion" value={`${now.rate}%`} hint="of tasks finished" delta={now.rate - before.rate} unit={t("pts")} />
           <DeltaTile
             icon={Smile}
             label="Average mood"
             value={now.avgMood ? `${MOODS[Math.round(now.avgMood) - 1].emoji} ${now.avgMood.toFixed(1)}` : "–"}
-            hint={now.moodDays ? `over ${now.moodDays} ${now.moodDays === 1 ? "day" : "days"}` : "no moods logged"}
+            hint={
+              now.moodDays
+                ? t(now.moodDays === 1 ? "over {n} day" : "over {n} days", { n: now.moodDays })
+                : t("no moods logged")
+            }
             delta={now.avgMood && before.avgMood ? Number((now.avgMood - before.avgMood).toFixed(1)) : null}
           />
           <DeltaTile
             icon={BookOpen}
             label="Journaled"
             value={String(now.journalDays)}
-            hint={`of ${range} days`}
+            hint={t("of {n} days", { n: range })}
             delta={now.journalDays - before.journalDays}
           />
         </div>
 
         {/* Charts: two equal columns, equal-height cards */}
         <div className="grid gap-6 xl:grid-cols-2">
-          <ChartCard title="Mood" subtitle={`Last ${range} days`} icon={Smile}>
+          <ChartCard title="Mood" subtitle={t("Last {n} days", { n: range })} icon={Smile}>
             <MoodChart days={days} journal={journal} />
           </ChartCard>
           <ChartCard title="Tasks completed" subtitle="Per week, last 8 weeks" icon={ChartColumn}>
@@ -138,13 +144,13 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
           <ChartCard title="Journaling" subtitle="Last 16 weeks" icon={Grid3x3}>
             <JournalHeatmap store={store} />
           </ChartCard>
-          <ChartCard title="Highlights" subtitle={`Last ${range} days`} icon={Crown}>
+          <ChartCard title="Highlights" subtitle={t("Last {n} days", { n: range })} icon={Crown}>
             <Highlights store={store} rangeEvents={rangeEvents} days={days} />
           </ChartCard>
-          <ChartCard title="Top tags" subtitle={`Last ${range} days`} icon={Tag}>
+          <ChartCard title="Top tags" subtitle={t("Last {n} days", { n: range })} icon={Tag}>
             <TopTags events={rangeEvents} />
           </ChartCard>
-          <ChartCard title="Archive" subtitle={`Saved in the last ${range} days`} icon={Archive}>
+          <ChartCard title="Archive" subtitle={t("Saved in the last {n} days", { n: range })} icon={Archive}>
             <ArchiveBreakdown events={events} inRange={inRange} />
           </ChartCard>
         </div>
@@ -175,15 +181,16 @@ function DeltaTile({
   const up = delta !== null && delta > 0;
   const down = delta !== null && delta < 0;
   const Arrow = up ? ArrowUpRight : down ? ArrowDownRight : Minus;
+  const { t } = useT();
   return (
     <div className="flex flex-col rounded-3xl border border-line bg-surface p-4 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-5">
       <div className="mb-3 flex items-center gap-2 text-muted">
         <Icon className="size-4" />
-        <span className="truncate text-xs font-semibold uppercase tracking-wider">{label}</span>
+        <span className="truncate text-xs font-semibold uppercase tracking-wider">{t(label)}</span>
       </div>
       <div className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums">{value}</div>
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
-        <span className="text-xs text-muted">{hint}</span>
+        <span className="text-xs text-muted">{t(hint)}</span>
         {delta !== null && (
           <span
             className={cn(
@@ -192,7 +199,7 @@ function DeltaTile({
               down && "bg-[color-mix(in_oklab,var(--ev-health)_15%,transparent)] text-[var(--ev-health)]",
               !up && !down && "bg-panel text-muted",
             )}
-            title="Change compared with the previous period"
+            title={t("Change compared with the previous period")}
           >
             <Arrow className="size-3" />
             {up ? "+" : ""}
@@ -206,6 +213,7 @@ function DeltaTile({
 }
 
 function ChartCard({ title, subtitle, icon: Icon, children }: { title: string; subtitle: string; icon: LucideIcon; children: ReactNode }) {
+  const { t } = useT();
   return (
     <section className="flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-6">
       <div className="mb-5 flex items-center gap-3">
@@ -213,8 +221,8 @@ function ChartCard({ title, subtitle, icon: Icon, children }: { title: string; s
           <Icon className="size-4" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-[15px] font-bold leading-tight">{title}</h2>
-          <p className="text-xs text-muted">{subtitle}</p>
+          <h2 className="text-[15px] font-bold leading-tight">{t(title)}</h2>
+          <p className="text-xs text-muted">{t(subtitle)}</p>
         </div>
       </div>
       <div className="flex flex-1 flex-col justify-center">{children}</div>
@@ -222,8 +230,9 @@ function ChartCard({ title, subtitle, icon: Icon, children }: { title: string; s
   );
 }
 
-function EmptyChart({ children }: { children: ReactNode }) {
-  return <p className="rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">{children}</p>;
+function EmptyChart({ children }: { children: string }) {
+  const { t } = useT();
+  return <p className="rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">{t(children)}</p>;
 }
 
 // ------------------------------------------------------------- tooltip
@@ -323,13 +332,14 @@ function Bars({
 function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore["journal"] }) {
   const [tip, setTip] = useState<Tip>(null);
   const logged = days.filter((d) => journal[d]?.mood).length;
+  const { t } = useT();
   if (!logged) return <EmptyChart>No moods logged in this period yet. Pick one on the Journal or Today page.</EmptyChart>;
   return (
     <ChartFrame tip={tip}>
       <div data-chart className="flex gap-2">
         <div className="flex h-40 flex-col justify-between py-0.5 text-sm leading-none" aria-hidden>
           {[...MOODS].reverse().map((m) => (
-            <span key={m.value} title={m.label}>
+            <span key={m.value} title={t(m.label)}>
               {m.emoji}
             </span>
           ))}
@@ -352,7 +362,7 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
                         <>
                           <span className="font-semibold">{fmtDay(d)}</span>
                           <br />
-                          {mood ? `${MOODS[mood - 1].emoji} ${MOODS[mood - 1].label}` : "No mood logged"}
+                          {mood ? `${MOODS[mood - 1].emoji} ${t(MOODS[mood - 1].label)}` : t("No mood logged")}
                         </>,
                       ),
                     )
@@ -372,18 +382,16 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
       </div>
       <div className="mt-2 flex justify-between pl-7 text-[11px] text-muted">
         <span>{fmtDay(days[0])}</span>
-        <span>
-          {logged} of {days.length} days logged
-        </span>
-        <span>Today</span>
+        <span>{t("{n} of {total} days logged", { n: logged, total: days.length })}</span>
+        <span>{t("Today")}</span>
       </div>
       <table className="sr-only">
-        <caption>Mood per day</caption>
+        <caption>{t("Mood per day")}</caption>
         <tbody>
           {days.map((d) => (
             <tr key={d}>
               <th scope="row">{d}</th>
-              <td>{journal[d]?.mood ? MOODS[journal[d]!.mood! - 1].label : "none"}</td>
+              <td>{journal[d]?.mood ? t(MOODS[journal[d]!.mood! - 1].label) : t("none")}</td>
             </tr>
           ))}
         </tbody>
@@ -393,6 +401,7 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
 }
 
 function WeeklyTasks({ store }: { store: VellumicStore }) {
+  const { t } = useT();
   const weeks = useMemo(() => {
     const thisWeek = startOfWeek(fromKey(store.todayKey));
     return Array.from({ length: 8 }, (_, i) => {
@@ -400,24 +409,24 @@ function WeeklyTasks({ store }: { store: VellumicStore }) {
       const from = toKey(start);
       const to = toKey(addDays(start, 6));
       const inWeek = store.events.filter((e) => e.kind === "tasks" && e.date >= from && e.date <= to);
-      return { from, done: inWeek.filter((t) => t.done).length, total: inWeek.length };
+      return { from, done: inWeek.filter((x) => x.done).length, total: inWeek.length };
     });
   }, [store.events, store.todayKey]);
 
   if (!weeks.some((w) => w.total)) return <EmptyChart>No tasks in the last 8 weeks.</EmptyChart>;
   return (
     <Bars
-      caption="Tasks completed per week"
+      caption={t("Tasks completed per week")}
       highlightLast
       items={weeks.map((w, i) => ({
         key: w.from,
         value: w.done,
-        label: i === weeks.length - 1 ? "Now" : fromKey(w.from).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        label: i === weeks.length - 1 ? t("Now") : fromKey(w.from).toLocaleDateString(currentLocale(), { month: "short", day: "numeric" }),
         tip: (
           <>
-            <span className="font-semibold">Week of {fmtDay(w.from)}</span>
+            <span className="font-semibold">{t("Week of {date}", { date: fmtDay(w.from) })}</span>
             <br />
-            {w.done} done of {w.total}
+            {t("{n} done of {total}", { n: w.done, total: w.total })}
           </>
         ),
       }))}
@@ -426,14 +435,15 @@ function WeeklyTasks({ store }: { store: VellumicStore }) {
 }
 
 function WeekdayPattern({ events }: { events: CalEvent[] }) {
-  const counts = WEEKDAYS_SHORT.map((_, i) => events.filter((e) => fromKey(e.date).getDay() === i).length);
+  const { t, locale } = useT();
+  const counts = weekdays("short").map((_, i) => events.filter((e) => fromKey(e.date).getDay() === i).length);
   if (!counts.some(Boolean)) return <EmptyChart>Nothing recorded in this period.</EmptyChart>;
   const best = counts.indexOf(Math.max(...counts));
   return (
     <>
       <Bars
-        caption="Items per weekday"
-        items={WEEKDAYS_SHORT.map((d, i) => ({
+        caption={t("Items per weekday")}
+        items={weekdays("short").map((d, i) => ({
           key: d,
           value: counts[i],
           label: d,
@@ -441,24 +451,27 @@ function WeekdayPattern({ events }: { events: CalEvent[] }) {
             <>
               <span className="font-semibold">{d}</span>
               <br />
-              {counts[i]} {counts[i] === 1 ? "item" : "items"}
+              {t(counts[i] === 1 ? "{n} item" : "{n} items", { n: counts[i] })}
             </>
           ),
         }))}
       />
       <p className="mt-4 text-center text-xs text-muted">
-        Your busiest day is <span className="font-semibold text-ink">{WEEKDAY_LONG[best]}</span>.
+        {t("Your busiest day is")}{" "}
+        <span className="font-semibold text-ink">
+          {new Date(2023, 0, 1 + best).toLocaleDateString(locale, { weekday: "long" })}
+        </span>
+        .
       </p>
     </>
   );
 }
 
-const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 function CategoryBars({ events }: { events: CalEvent[] }) {
+  const { t } = useT();
   const counts = CHART_CATEGORY_ORDER.map((id) => ({
     id,
-    label: categoryOf(id).label,
+    label: t(categoryOf(id).label),
     count: events.filter((e) => e.category === id).length,
   }));
   const total = counts.reduce((a, c) => a + c.count, 0);
@@ -505,12 +518,13 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
   const start = addDays(startOfWeek(end), -15 * 7);
   const cells = Array.from({ length: 16 * 7 }, (_, i) => toKey(addDays(start, Math.floor(i / 7) * 7 + (i % 7))));
   const written = cells.filter((k) => k <= todayKey && hasEntry(journal[k])).length;
+  const { t } = useT();
 
   return (
     <ChartFrame tip={tip}>
       <div data-chart className="flex gap-2">
         <div className="grid grid-rows-7 gap-[3px] text-[10px] leading-none text-muted" aria-hidden>
-          {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+          {weekdays("narrow").map((d, i) => (
             <span key={i} className="flex h-full items-center">
               {i % 2 ? d : ""}
             </span>
@@ -535,7 +549,7 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
                       <>
                         <span className="font-semibold">{fmtDay(k)}</span>
                         <br />
-                        {has ? (j?.mood ? `${MOODS[j.mood - 1].emoji} ${MOODS[j.mood - 1].label}` : "Written") : "No entry"}
+                        {has ? (j?.mood ? `${MOODS[j.mood - 1].emoji} ${t(MOODS[j.mood - 1].label)}` : t("Written")) : t("No entry")}
                       </>,
                     ),
                   )
@@ -547,19 +561,19 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
         </div>
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
-        <span>{written} days written</span>
+        <span>{t(written === 1 ? "{n} day written" : "{n} days written", { n: written })}</span>
         <span className="flex items-center gap-1.5">
-          No entry
+          {t("No entry")}
           <span className="size-3 rounded-[3px] bg-panel ring-1 ring-inset ring-line/60" />
           {[1, 2, 3, 4, 5].map((m) => (
             <span
               key={m}
               className="size-3 rounded-[3px]"
-              title={MOODS[m - 1].label}
+              title={t(MOODS[m - 1].label)}
               style={{ backgroundColor: `color-mix(in oklab, var(--brand) ${MOOD_STEP[m]}, var(--surface))` }}
             />
           ))}
-          Better mood
+          {t("Better mood")}
         </span>
       </div>
     </ChartFrame>
@@ -568,6 +582,7 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
 
 function Highlights({ store, rangeEvents, days }: { store: VellumicStore; rangeEvents: CalEvent[]; days: DateKey[] }) {
   const { journal, todayKey } = store;
+  const { t } = useT();
   const doneByDay = new Map<DateKey, number>();
   for (const e of rangeEvents) if (e.kind === "tasks" && e.done) doneByDay.set(e.date, (doneByDay.get(e.date) ?? 0) + 1);
   const bestDay = [...doneByDay.entries()].sort((a, b) => b[1] - a[1])[0];
@@ -580,24 +595,24 @@ function Highlights({ store, rangeEvents, days }: { store: VellumicStore; rangeE
   const rows: { icon: LucideIcon; label: string; value: ReactNode }[] = [
     {
       icon: Trophy,
-      label: "Most productive day",
-      value: bestDay ? `${fmtDay(bestDay[0])} · ${bestDay[1]} done` : "–",
+      label: t("Most productive day"),
+      value: bestDay ? `${fmtDay(bestDay[0])} · ${t("{n} done", { n: bestDay[1] })}` : "–",
     },
     {
       icon: PieChart,
-      label: "Top category",
+      label: t("Top category"),
       value: topCat ? (
         <span className="inline-flex items-center gap-1.5">
           <span className="size-2 rounded-full" style={{ backgroundColor: topCat.c.color }} />
-          {topCat.c.label} · {topCat.n}
+          {t(topCat.c.label)} · {topCat.n}
         </span>
       ) : (
         "–"
       ),
     },
-    { icon: Flame, label: "Current streak", value: `${currentStreak(journal, todayKey)} days` },
-    { icon: Crown, label: "Longest streak", value: `${longestStreak(journal)} days` },
-    { icon: Smile, label: "Great days", value: happiest ? `${happiest} 😄` : "–" },
+    { icon: Flame, label: t("Current streak"), value: t("{n} days", { n: currentStreak(journal, todayKey) }) },
+    { icon: Crown, label: t("Longest streak"), value: t("{n} days", { n: longestStreak(journal) }) },
+    { icon: Smile, label: t("Great days"), value: happiest ? `${happiest} 😄` : "–" },
   ];
 
   return (
@@ -617,7 +632,7 @@ function Highlights({ store, rangeEvents, days }: { store: VellumicStore; rangeE
 
 function TopTags({ events }: { events: CalEvent[] }) {
   const counts = new Map<string, number>();
-  for (const e of events) for (const t of e.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
+  for (const e of events) for (const tag of e.tags ?? []) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
   if (!top.length) return <EmptyChart>No tags used yet. Add tags when you create events or archive items.</EmptyChart>;
   const max = top[0][1];
@@ -643,6 +658,7 @@ function ArchiveBreakdown({ events, inRange }: { events: CalEvent[]; inRange: Se
     { kind: "findings", label: "Findings", icon: Lightbulb },
   ] as const;
   const total = events.filter((e) => e.kind === "moments" || e.kind === "projects" || e.kind === "findings").length;
+  const { t } = useT();
   return (
     <div>
       <div className="grid grid-cols-3 gap-3">
@@ -652,13 +668,13 @@ function ArchiveBreakdown({ events, inRange }: { events: CalEvent[]; inRange: Se
             <div key={kind} className="rounded-2xl bg-panel p-4 text-center">
               <Icon className="mx-auto mb-2 size-5" />
               <div className="text-2xl font-extrabold tabular-nums">{n}</div>
-              <div className="text-xs font-semibold text-muted">{label}</div>
+              <div className="text-xs font-semibold text-muted">{t(label)}</div>
             </div>
           );
         })}
       </div>
       <p className="mt-4 text-center text-xs text-muted">
-        {total} {total === 1 ? "item" : "items"} in your archive in total
+        {t(total === 1 ? "{n} item in your archive in total" : "{n} items in your archive in total", { n: total })}
       </p>
     </div>
   );

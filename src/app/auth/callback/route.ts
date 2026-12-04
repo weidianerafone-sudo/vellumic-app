@@ -3,9 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { safeNext } from "@/lib/safe-redirect";
 
 /**
- * GET /auth/callback?code=...
- * The confirmation link in the sign-up email lands here. We swap the one-time
- * code for a login session, then open the app.
+ * GET /auth/callback?code=...&next=/somewhere
+ * Email links (confirm sign-up, reset password, change email) and Google sign-in
+ * land here. We swap the one-time code for a login session, then open `next`.
  */
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -18,5 +18,7 @@ export async function GET(request: Request) {
     if (!error) return NextResponse.redirect(`${origin}${next}`);
   }
 
-  return NextResponse.redirect(`${origin}/login?error=link`);
+  // Google sends ?error=access_denied when the user cancels.
+  const isOAuth = searchParams.has("error") && !searchParams.get("error_code")?.startsWith("otp");
+  return NextResponse.redirect(`${origin}/login?error=${isOAuth && !code ? "oauth" : "link"}`);
 }

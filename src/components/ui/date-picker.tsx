@@ -12,9 +12,10 @@ import {
   monthGrid,
   startOfMonth,
   toKey,
-  WEEKDAYS_LETTER,
+  weekdays,
   type DateKey,
 } from "@/lib/dates";
+import { currentLocale, useT } from "@/lib/i18n";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 /** A full-width button that opens a small month calendar. Value is "YYYY-MM-DD". */
@@ -38,6 +39,7 @@ export function DatePicker({
   trigger?: React.ReactNode;
   align?: "start" | "center" | "end";
 }) {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => startOfMonth(fromKey(value || todayKey)));
   const selected = value ? fromKey(value) : null;
@@ -72,8 +74,8 @@ export function DatePicker({
           <CalendarDays className="size-4 shrink-0 text-muted" />
           <span className="min-w-0 flex-1 truncate font-medium">
             {selected
-              ? selected.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })
-              : "Pick a date"}
+              ? selected.toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+              : t("Pick a date")}
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted" />
         </button>
@@ -85,7 +87,7 @@ export function DatePicker({
           <div className="flex gap-1">
             <button
               type="button"
-              aria-label="Previous month"
+              aria-label={t("Previous month")}
               onClick={() => setMonth((m) => addMonths(m, -1))}
               className="grid size-8 place-items-center rounded-full hover:bg-accent"
             >
@@ -93,7 +95,7 @@ export function DatePicker({
             </button>
             <button
               type="button"
-              aria-label="Next month"
+              aria-label={t("Next month")}
               onClick={() => setMonth((m) => addMonths(m, 1))}
               className="grid size-8 place-items-center rounded-full hover:bg-accent"
             >
@@ -102,7 +104,7 @@ export function DatePicker({
           </div>
         </div>
         <div className="grid grid-cols-7 gap-1 text-center">
-          {WEEKDAYS_LETTER.map((d, i) => (
+          {weekdays("narrow").map((d, i) => (
             <span key={i} className="pb-1 text-[11px] font-semibold text-muted">
               {d}
             </span>
@@ -142,7 +144,7 @@ export function DatePicker({
               onClick={() => pick(key)}
               className="rounded-full border border-line py-1.5 text-xs font-semibold transition-colors hover:bg-brand hover:text-on-brand"
             >
-              {label}
+              {t(label)}
             </button>
           ))}
         </div>

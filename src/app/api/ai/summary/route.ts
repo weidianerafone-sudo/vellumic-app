@@ -3,10 +3,11 @@ import { generateJson, AiError } from "@/lib/ai/gemini";
 import { loadAiItems } from "@/lib/ai/load-items";
 import { checkRateLimit, errorResponse, formatItems, isDateKey, readJsonBody, requireUser } from "@/lib/ai/request";
 import type { SummaryPeriod, SummaryResult } from "@/lib/ai/types";
+import { translate } from "@/lib/i18n-core";
 
 /**
  * POST /api/ai/summary
- * Body: { period: "week" | "month", today: "YYYY-MM-DD" }
+ * Body: { period: "week" | "month", today: "YYYY-MM-DD", lang?: "en" | "id" }
  * Writes a short reflection on the last 7 days, or on this month so far.
  */
 export async function POST(request: Request) {
@@ -16,6 +17,8 @@ export async function POST(request: Request) {
 
     const body = await readJsonBody(request);
     const period: SummaryPeriod = body?.period === "month" ? "month" : "week";
+    const lang = body?.lang === "id" ? "id" : "en";
+    const tr = (text: string) => translate(lang, text);
     if (!isDateKey(body?.today)) throw new AiError("Missing today's date.", 400);
     const today = fromKey(body.today);
     const start = toKey(period === "week" ? addDays(today, -6) : startOfMonth(today));
@@ -26,11 +29,15 @@ export async function POST(request: Request) {
 
     if (items.length === 0) {
       return Response.json({
-        headline: "A quiet stretch",
-        summary: `Nothing was recorded in ${label}. Write a journal entry or log what you worked on, then try again.`,
+        headline: tr("A quiet stretch"),
+        summary: tr(
+          period === "week"
+            ? "Nothing was recorded in the last 7 days. Write a journal entry or log what you worked on, then try again."
+            : "Nothing was recorded this month so far. Write a journal entry or log what you worked on, then try again.",
+        ),
         highlights: [],
-        moodTrend: "No mood data yet.",
-        nextFocus: "Start with one short journal entry today.",
+        moodTrend: tr("No mood data yet."),
+        nextFocus: tr("Start with one short journal entry today."),
         itemCount: 0,
       } satisfies SummaryResult);
     }
@@ -44,6 +51,9 @@ export async function POST(request: Request) {
         "headline: 3–7 words. summary: 2–4 sentences. highlights: 3–5 short bullet points.",
         "moodTrend: one sentence based on journal moods (say so if there is little mood data).",
         "nextFocus: one practical suggestion for the coming days.",
+        lang === "id"
+          ? "Write every field in natural, friendly Indonesian (Bahasa Indonesia)."
+          : "Write every field in English.",
       ].join("\n"),
       prompt: `Period: ${label} (${start} to ${end}).\n\nRecords:\n${formatItems(items)}`,
       schema: {
