@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   BookOpen,
@@ -11,16 +11,44 @@ import {
   CircleCheck,
   CloudAlert,
   Flame,
+  History,
+  LayoutTemplate,
   LoaderCircle,
   NotebookPen,
+  RefreshCw,
+  Search,
+  Sparkles,
   Trophy,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, formatLongDay, fromKey, toKey, type DateKey } from "@/lib/dates";
+import {
+  addDays,
+  addMonths,
+  formatMonth,
+  fromKey,
+  isSameMonth,
+  monthGrid,
+  startOfMonth,
+  toKey,
+  WEEKDAYS_LETTER,
+  type DateKey,
+} from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { MOODS, categoryColor } from "@/lib/mock-data";
-import { currentStreak, hasEntry, longestStreak, promptFor, wordCount } from "@/lib/stats";
-import { Card, EmptyNote, PageHeader, PageSkeleton } from "@/components/shell/ui";
+import { MOODS, categoryColor, type JournalEntry } from "@/lib/mock-data";
+import {
+  JOURNAL_TEMPLATES,
+  PROMPTS,
+  currentStreak,
+  hasEntry,
+  longestStreak,
+  promptFor,
+  wordCount,
+} from "@/lib/stats";
+import { timeRange } from "@/lib/time";
+import { KIND_ICON } from "@/components/dashboard/EventPill";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Card, PageSkeleton } from "@/components/shell/ui";
 
 export function JournalView() {
   const store = useVellumicData();
@@ -29,179 +57,231 @@ export function JournalView() {
   // /journal?date=2026-12-01 opens that day (used by Search). Future dates fall back to today.
   const asked = params.get("date");
   const initial = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) && asked <= store.todayKey ? asked : store.todayKey;
-  return <Journal key={initial} store={store} initialDate={initial} />;
+  return <JournalScreen key={initial} store={store} initialDate={initial} />;
 }
 
 const circleBtn =
-  "grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink/80 transition-colors hover:bg-panel hover:text-ink disabled:opacity-40";
+  "grid size-10 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink/80 transition-colors hover:bg-panel hover:text-ink disabled:pointer-events-none disabled:opacity-35";
 
-function Journal({ store, initialDate }: { store: VellumicStore; initialDate: DateKey }) {
+const longDate = (k: DateKey) =>
+  fromKey(k).toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+const shortDate = (k: DateKey) => fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+
+export function JournalScreen({ store, initialDate }: { store: VellumicStore; initialDate: DateKey }) {
   const { todayKey, journal, events } = store;
-  const [dateKey, setDateKey] = useState<DateKey>(initialDate);
-  const date = fromKey(dateKey);
+  const [dateKey, setDateKeyRaw] = useState<DateKey>(initialDate);
+  const setDateKey = (k: DateKey) => setDateKeyRaw(k > todayKey ? todayKey : k);
   const isToday = dateKey === todayKey;
   const entry = journal[dateKey];
-
-  const go = (delta: number) => setDateKey(toKey(addDays(date, delta)));
 
   const dayEvents = events
     .filter((e) => e.date === dateKey)
     .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
 
-  const recent = Object.keys(journal)
-    .filter((k) => hasEntry(journal[k]) && k <= todayKey)
-    .sort()
-    .reverse()
-    .slice(0, 12);
-
   return (
     <div className="scroll-slim h-full overflow-y-auto">
-      <PageHeader
-        title="Journal"
-        subtitle={isToday ? `Today · ${formatLongDay(date)}` : formatLongDay(date)}
-        actions={
-          <>
-            <button type="button" aria-label="Previous day" onClick={() => go(-1)} className={circleBtn}>
-              <ChevronLeft className="size-[18px]" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDateKey(todayKey)}
-              disabled={isToday}
-              className="h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:bg-panel disabled:opacity-40"
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              aria-label="Next day"
-              onClick={() => go(1)}
-              disabled={isToday}
-              className={circleBtn}
-            >
-              <ChevronRight className="size-[18px]" />
-            </button>
-            <label className="relative">
-              <span className="sr-only">Pick a date</span>
-              <input
-                type="date"
-                value={dateKey}
-                max={todayKey}
-                onChange={(e) => e.target.value && setDateKey(e.target.value)}
-                className="h-10 rounded-full border border-line bg-surface px-3 text-sm font-medium outline-none focus:border-brand/50"
-              />
-            </label>
-          </>
-        }
-      />
-
-      <div className="grid gap-6 px-4 py-6 md:px-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="space-y-4">
-          {/* Mood */}
-          <Card>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-sm font-bold">How did {isToday ? "today" : "this day"} feel?</span>
-              <div className="ml-auto flex gap-1.5" role="radiogroup" aria-label="Mood">
-                {MOODS.map((m) => {
-                  const active = entry?.mood === m.value;
-                  return (
-                    <button
-                      key={m.value}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      title={m.label}
-                      onClick={() => store.setMood(dateKey, m.value)}
-                      className={cn(
-                        "grid size-11 place-items-center rounded-2xl text-2xl transition-all",
-                        active
-                          ? "scale-110 bg-brand-soft ring-2 ring-brand/40"
-                          : "opacity-50 grayscale-[40%] hover:opacity-100 hover:grayscale-0",
-                      )}
-                    >
-                      {m.emoji}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </Card>
-
-          {/* Writing area: remounts per day so each day has its own draft */}
-          <JournalEditor
-            key={dateKey}
-            dateKey={dateKey}
-            initial={entry?.excerpt ?? ""}
-            prompt={promptFor(dateKey)}
-            onEdit={store.editJournalText}
-            onSave={store.saveJournalText}
-          />
+      {/* Header */}
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">Journal</h1>
+          <p className="mt-1 text-sm text-muted">
+            {isToday ? "Today · " : ""}
+            {longDate(dateKey)}
+          </p>
         </div>
+        <div className="flex items-center gap-2">
+          <button type="button" aria-label="Previous day" onClick={() => setDateKey(toKey(addDays(fromKey(dateKey), -1)))} className={circleBtn}>
+            <ChevronLeft className="size-[18px]" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDateKey(todayKey)}
+            disabled={isToday}
+            className="h-10 rounded-full border border-line bg-surface px-4 text-sm font-semibold transition-colors hover:bg-panel disabled:opacity-35"
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            aria-label="Next day"
+            onClick={() => setDateKey(toKey(addDays(fromKey(dateKey), 1)))}
+            disabled={isToday}
+            className={circleBtn}
+          >
+            <ChevronRight className="size-[18px]" />
+          </button>
+          <div className="hidden w-52 sm:block">
+            <DatePicker value={dateKey} onChange={setDateKey} todayKey={todayKey} />
+          </div>
+        </div>
+      </header>
 
-        <aside className="space-y-6">
-          <StreakCard store={store} />
+      <div className="space-y-6 px-4 py-6 md:px-8">
+        <WeekStrip dateKey={dateKey} todayKey={todayKey} journal={journal} onPick={setDateKey} />
 
-          <Card title={isToday ? "Today in your calendar" : "That day in your calendar"} icon={CalendarDays}>
-            {dayEvents.length ? (
-              <ul className="space-y-2">
-                {dayEvents.map((e) => (
-                  <li key={e.id} className="flex items-center gap-2.5 text-sm">
-                    {e.kind === "tasks" ? (
-                      <CircleCheck className={cn("size-4 shrink-0", e.done ? "text-brand" : "text-faint")} />
-                    ) : e.kind === "log" ? (
-                      <NotebookPen className="size-4 shrink-0 text-muted" />
-                    ) : (
-                      <Trophy className="size-4 shrink-0 text-muted" />
-                    )}
-                    <span className={cn("min-w-0 flex-1 truncate", e.done && "text-muted line-through")}>
-                      {e.title}
-                    </span>
-                    {e.time && <span className="text-xs text-muted">{e.time}</span>}
-                    <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyNote>Nothing on the calendar for this day.</EmptyNote>
-            )}
-          </Card>
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+          {/* ---------------- left: mood + writing ---------------- */}
+          <div className="min-w-0 space-y-6">
+            <MoodCard entry={entry} isToday={isToday} onPick={(m) => store.setMood(dateKey, m)} />
+            {/* Remounts per day so each day has its own draft and save state */}
+            <JournalEditor
+              key={dateKey}
+              dateKey={dateKey}
+              initial={entry?.excerpt ?? ""}
+              onEdit={store.editJournalText}
+              onSave={store.saveJournalText}
+            />
+          </div>
 
-          <Card title="Past entries" icon={BookOpen}>
-            {recent.length ? (
-              <ul className="-mx-2 space-y-1">
-                {recent.map((k) => {
-                  const j = journal[k]!;
-                  const mood = j.mood ? MOODS[j.mood - 1] : undefined;
-                  return (
-                    <li key={k}>
-                      <button
-                        type="button"
-                        onClick={() => setDateKey(k)}
-                        aria-current={k === dateKey ? "date" : undefined}
-                        className={cn(
-                          "flex w-full items-start gap-3 rounded-xl px-2 py-2 text-left transition-colors",
-                          k === dateKey ? "bg-brand-soft" : "hover:bg-panel",
-                        )}
-                      >
-                        <span className="w-6 text-center text-lg leading-6">{mood?.emoji ?? "·"}</span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-xs font-bold text-muted">
-                            {fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
-                          </span>
-                          <span className="line-clamp-2 text-sm">{j.excerpt || <i className="text-muted">Mood only</i>}</span>
+          {/* ---------------- right: context ---------------- */}
+          <aside className="min-w-0 space-y-6">
+            <StatsRow journal={journal} todayKey={todayKey} />
+            <MonthCard dateKey={dateKey} todayKey={todayKey} journal={journal} onPick={setDateKey} />
+
+            <Card title={isToday ? "Today in your calendar" : "That day in your calendar"} icon={CalendarDays}>
+              {dayEvents.length ? (
+                <ul className="space-y-1.5">
+                  {dayEvents.map((e) => {
+                    const Icon = e.kind === "tasks" ? CircleCheck : (KIND_ICON[e.kind] ?? NotebookPen);
+                    return (
+                      <li key={e.id} className="flex items-center gap-3 rounded-xl px-1 py-1.5">
+                        <span
+                          className="grid size-7 shrink-0 place-items-center rounded-lg text-white"
+                          style={{ backgroundColor: categoryColor(e.category) }}
+                        >
+                          <Icon className="size-3.5" />
                         </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : (
-              <EmptyNote>Your entries will show up here.</EmptyNote>
-            )}
-          </Card>
-        </aside>
+                        <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", e.done && "text-muted line-through")}>
+                          {e.title}
+                        </span>
+                        {e.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(e)}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <Empty>Nothing on the calendar for this day.</Empty>
+              )}
+            </Card>
+
+            <OnThisDay dateKey={dateKey} journal={journal} onPick={setDateKey} />
+            <PastEntries journal={journal} todayKey={todayKey} dateKey={dateKey} onPick={setDateKey} />
+          </aside>
+        </div>
       </div>
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ pieces
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+}
+
+/** Seven day circles around the selected day; written days are solid. */
+function WeekStrip({
+  dateKey,
+  todayKey,
+  journal,
+  onPick,
+}: {
+  dateKey: DateKey;
+  todayKey: DateKey;
+  journal: Record<DateKey, JournalEntry>;
+  onPick: (k: DateKey) => void;
+}) {
+  const sel = fromKey(dateKey);
+  const start = addDays(sel, -sel.getDay());
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
+  return (
+    <div className="flex items-center gap-2 rounded-3xl border border-line bg-surface p-3 md:p-4">
+      <button type="button" aria-label="Previous week" onClick={() => onPick(toKey(addDays(sel, -7)))} className={cn(circleBtn, "size-9")}>
+        <ChevronLeft className="size-4" />
+      </button>
+      <div className="grid flex-1 grid-cols-7 gap-1 text-center">
+        {days.map((d, i) => {
+          const k = toKey(d);
+          const future = k > todayKey;
+          const isSel = k === dateKey;
+          const written = hasEntry(journal[k]);
+          const mood = journal[k]?.mood;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={future}
+              onClick={() => onPick(k)}
+              aria-pressed={isSel}
+              aria-label={`${d.toDateString()}${written ? ", written" : ""}`}
+              className="group flex flex-col items-center gap-1.5 disabled:opacity-35"
+            >
+              <span className="text-[11px] font-semibold text-muted">{WEEKDAYS_LETTER[i]}</span>
+              <span
+                className={cn(
+                  "relative grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors min-[400px]:size-9 sm:size-10 sm:text-sm md:size-11",
+                  isSel ? "bg-brand text-on-brand" : written ? "bg-brand-soft group-hover:bg-line" : "bg-panel group-hover:bg-brand-soft",
+                  k === todayKey && !isSel && "ring-2 ring-inset ring-brand",
+                )}
+              >
+                {d.getDate()}
+                {written && (
+                  <span
+                    className="absolute -bottom-0.5 size-2 rounded-full ring-2 ring-surface"
+                    style={{ backgroundColor: mood ? MOODS[mood - 1].color : "var(--muted)" }}
+                  />
+                )}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        aria-label="Next week"
+        onClick={() => onPick(toKey(addDays(sel, 7)))}
+        disabled={toKey(addDays(start, 7)) > todayKey}
+        className={cn(circleBtn, "size-9")}
+      >
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+function MoodCard({
+  entry,
+  isToday,
+  onPick,
+}: {
+  entry?: JournalEntry;
+  isToday: boolean;
+  onPick: (m: (typeof MOODS)[number]["value"]) => void;
+}) {
+  return (
+    <Card title={`How did ${isToday ? "today" : "this day"} feel?`} icon={Sparkles}>
+      <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Mood">
+        {MOODS.map((m) => {
+          const active = entry?.mood === m.value;
+          return (
+            <button
+              key={m.value}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onPick(m.value)}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-2xl border py-3 transition-all",
+                active ? "border-transparent bg-brand text-on-brand shadow-lg" : "border-line hover:-translate-y-0.5 hover:border-faint",
+              )}
+            >
+              <span className={cn("text-2xl transition-transform md:text-3xl", active ? "scale-110" : "opacity-70 grayscale-[30%]")}>{m.emoji}</span>
+              <span className="text-[11px] font-semibold">{m.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </Card>
   );
 }
 
@@ -210,20 +290,23 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 function JournalEditor({
   dateKey,
   initial,
-  prompt,
   onEdit,
   onSave,
 }: {
   dateKey: DateKey;
   initial: string;
-  prompt: string;
   onEdit: (date: DateKey, text: string) => void;
   onSave: (date: DateKey, text: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState(initial);
   const [status, setStatus] = useState<SaveState>("idle");
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [promptIndex, setPromptIndex] = useState(() => Math.max(0, PROMPTS.indexOf(promptFor(dateKey))));
+  const [showTemplates, setShowTemplates] = useState(false);
+  const area = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
+  const prompt = PROMPTS[promptIndex % PROMPTS.length];
 
   const flush = useCallback(async () => {
     if (timer.current) clearTimeout(timer.current);
@@ -233,6 +316,7 @@ function JournalEditor({
     setStatus("saving");
     const ok = await onSave(dateKey, value);
     setStatus(ok ? "saved" : "error");
+    if (ok) setSavedAt(new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }));
   }, [dateKey, onSave]);
 
   // Save anything still waiting when switching days, leaving the page or hiding the tab.
@@ -245,6 +329,14 @@ function JournalEditor({
     };
   }, [flush]);
 
+  // Grow the writing area with its content.
+  useEffect(() => {
+    const el = area.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(el.scrollHeight, 360)}px`;
+  }, [text]);
+
   function change(value: string) {
     setText(value);
     onEdit(dateKey, value);
@@ -254,23 +346,94 @@ function JournalEditor({
     timer.current = setTimeout(() => void flush(), 900);
   }
 
+  /**
+   * Add text at the end (on a new paragraph). The cursor goes right after the
+   * first "Heading:" of the snippet, so you can start writing straight away.
+   */
+  function insert(snippet: string) {
+    const base = text.trim() ? `${text.replace(/\s+$/, "")}\n\n` : "";
+    const next = base + snippet;
+    const firstColon = snippet.indexOf(":\n");
+    const caret = firstColon >= 0 ? base.length + firstColon + 1 : next.length;
+    const withSpace = firstColon >= 0 ? `${next.slice(0, caret)} ${next.slice(caret)}` : next;
+    change(withSpace);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      if (!el) return;
+      el.focus();
+      const pos = firstColon >= 0 ? caret + 1 : withSpace.length;
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
   const words = wordCount(text);
+  const minutes = Math.max(1, Math.round(words / 200));
 
   return (
     <Card>
-      <p className="mb-3 text-[15px] font-semibold text-brand">{prompt}</p>
+      {/* Prompt */}
+      <div className="mb-4 flex items-start gap-3 rounded-2xl bg-panel p-4">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface">
+          <BookOpen className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Prompt</p>
+          <p className="mt-0.5 text-[15px] font-semibold leading-snug">{prompt}</p>
+          <div className="mt-2 flex gap-3 text-xs font-semibold">
+            <button type="button" onClick={() => insert(`${prompt}\n`)} className="hover:underline">
+              Use this prompt
+            </button>
+            <button type="button" onClick={() => setPromptIndex((i) => i + 1)} className="flex items-center gap-1 text-muted hover:text-ink">
+              <RefreshCw className="size-3" /> Another one
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Templates */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setShowTemplates((s) => !s)}
+          aria-expanded={showTemplates}
+          className={cn(
+            "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+            showTemplates ? "border-transparent bg-brand text-on-brand" : "border-line hover:border-faint",
+          )}
+        >
+          <LayoutTemplate className="size-3.5" /> Templates
+        </button>
+        {showTemplates &&
+          JOURNAL_TEMPLATES.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => {
+                insert(t.text);
+                setShowTemplates(false);
+              }}
+              className="rounded-full border border-line px-3 py-1.5 text-xs font-semibold animate-in fade-in hover:bg-brand-soft"
+            >
+              {t.label}
+            </button>
+          ))}
+      </div>
+
       <textarea
+        ref={area}
         value={text}
         onChange={(e) => change(e.target.value)}
         onBlur={() => void flush()}
         maxLength={50000}
         placeholder="Start writing… it saves automatically."
         aria-label="Journal entry"
-        className="min-h-[340px] w-full resize-y rounded-2xl border border-line bg-panel p-4 text-[15px] leading-relaxed outline-none transition-colors placeholder:text-muted focus:border-brand/40 focus:bg-surface md:min-h-[420px]"
+        className="block min-h-[360px] w-full resize-none overflow-hidden rounded-2xl border border-line bg-panel/60 p-5 text-[15px] leading-[1.8] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
       />
-      <div className="mt-3 flex items-center justify-between text-xs text-muted">
-        <span>
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+        <span className="tabular-nums">
           {words} {words === 1 ? "word" : "words"}
+          {words > 0 && ` · ${minutes} min read`}
         </span>
         <span className="flex items-center gap-1.5" aria-live="polite">
           {status === "saving" && (
@@ -280,12 +443,12 @@ function JournalEditor({
           )}
           {status === "saved" && (
             <>
-              <Check className="size-3.5 text-brand" /> Saved
+              <Check className="size-3.5" /> Saved{savedAt ? ` at ${savedAt}` : ""}
             </>
           )}
           {status === "error" && (
             <span className="flex items-center gap-1.5 text-[var(--ev-health)]">
-              <CloudAlert className="size-3.5" /> Not saved, keep typing to retry
+              <CloudAlert className="size-3.5" /> Not saved. Keep typing to retry.
             </span>
           )}
         </span>
@@ -294,24 +457,210 @@ function JournalEditor({
   );
 }
 
-function StreakCard({ store }: { store: VellumicStore }) {
-  const { journal, todayKey } = store;
-  const streak = currentStreak(journal, todayKey);
-  const best = longestStreak(journal);
+function StatsRow({ journal, todayKey }: { journal: Record<DateKey, JournalEntry>; todayKey: DateKey }) {
   const total = Object.values(journal).filter(hasEntry).length;
+  const words = Object.values(journal).reduce((n, j) => n + wordCount(j.excerpt ?? ""), 0);
+  const stats = [
+    { label: "Streak", value: currentStreak(journal, todayKey), icon: Flame },
+    { label: "Best", value: longestStreak(journal), icon: Trophy },
+    { label: "Entries", value: total, icon: BookOpen },
+    { label: "Words", value: words >= 1000 ? `${(words / 1000).toFixed(1)}k` : words, icon: NotebookPen },
+  ];
   return (
-    <div className="grid grid-cols-3 gap-3">
-      {[
-        { label: "Streak", value: streak, icon: Flame },
-        { label: "Best", value: best, icon: Trophy },
-        { label: "Entries", value: total, icon: BookOpen },
-      ].map(({ label, value, icon: Icon }) => (
-        <div key={label} className="rounded-2xl border border-line bg-surface p-3 text-center">
-          <Icon className="mx-auto mb-1 size-4 text-brand" />
-          <div className="text-xl font-extrabold">{value}</div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</div>
+    <div className="grid grid-cols-4 gap-2">
+      {stats.map(({ label, value, icon: Icon }) => (
+        <div key={label} className="rounded-2xl border border-line bg-surface px-2 py-3 text-center">
+          <Icon className="mx-auto mb-1 size-4 text-muted" />
+          <div className="text-lg font-extrabold leading-tight tabular-nums">{value}</div>
+          <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
         </div>
       ))}
     </div>
+  );
+}
+
+/** Month view of written days; click a day to open it. */
+function MonthCard({
+  dateKey,
+  todayKey,
+  journal,
+  onPick,
+}: {
+  dateKey: DateKey;
+  todayKey: DateKey;
+  journal: Record<DateKey, JournalEntry>;
+  onPick: (k: DateKey) => void;
+}) {
+  const [month, setMonth] = useState(() => startOfMonth(fromKey(dateKey)));
+  useEffect(() => {
+    // Follow the selected day when it moves to another month.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!isSameMonth(fromKey(dateKey), month)) setMonth(startOfMonth(fromKey(dateKey)));
+  }, [dateKey, month]);
+
+  const days = monthGrid(month);
+  const written = days.filter((d) => isSameMonth(d, month) && hasEntry(journal[toKey(d)])).length;
+
+  return (
+    <Card
+      title={formatMonth(month)}
+      icon={CalendarDays}
+      action={
+        <div className="flex gap-1">
+          <button type="button" aria-label="Previous month" onClick={() => setMonth((m) => addMonths(m, -1))} className="grid size-8 place-items-center rounded-full hover:bg-panel">
+            <ChevronLeft className="size-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next month"
+            onClick={() => setMonth((m) => addMonths(m, 1))}
+            disabled={toKey(addMonths(month, 1)) > todayKey}
+            className="grid size-8 place-items-center rounded-full hover:bg-panel disabled:opacity-30"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+      }
+    >
+      <div className="grid grid-cols-7 gap-1 text-center">
+        {WEEKDAYS_LETTER.map((d, i) => (
+          <span key={i} className="pb-1 text-[11px] font-semibold text-muted">
+            {d}
+          </span>
+        ))}
+        {days.map((d) => {
+          const k = toKey(d);
+          const inMonth = isSameMonth(d, month);
+          const future = k > todayKey;
+          const has = hasEntry(journal[k]);
+          const isSel = k === dateKey;
+          return (
+            <button
+              key={k}
+              type="button"
+              disabled={future || !inMonth}
+              onClick={() => onPick(k)}
+              aria-label={`${d.toDateString()}${has ? ", written" : ""}`}
+              className={cn(
+                "mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full text-xs font-semibold transition-colors",
+                !inMonth && "invisible",
+                future && "text-faint",
+                has ? "bg-brand text-on-brand hover:bg-brand-strong" : "hover:bg-brand-soft",
+                isSel && "ring-2 ring-brand ring-offset-2 ring-offset-surface",
+                k === todayKey && !has && "ring-1 ring-inset ring-brand",
+              )}
+            >
+              {d.getDate()}
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-3 text-center text-xs text-muted">
+        {written} {written === 1 ? "day" : "days"} written this month
+      </p>
+    </Card>
+  );
+}
+
+/** Entries from the same day of earlier months and years. */
+function OnThisDay({
+  dateKey,
+  journal,
+  onPick,
+}: {
+  dateKey: DateKey;
+  journal: Record<DateKey, JournalEntry>;
+  onPick: (k: DateKey) => void;
+}) {
+  const past = Object.keys(journal)
+    .filter((k) => k < dateKey && k.slice(8) === dateKey.slice(8) && journal[k]?.excerpt)
+    .sort()
+    .reverse()
+    .slice(0, 3);
+  if (!past.length) return null;
+  return (
+    <Card title="On this day" icon={History}>
+      <ul className="space-y-2">
+        {past.map((k) => (
+          <li key={k}>
+            <button type="button" onClick={() => onPick(k)} className="w-full rounded-2xl bg-panel p-3 text-left transition-colors hover:bg-brand-soft">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-muted">{shortDate(k)}</span>
+              <span className="mt-0.5 line-clamp-2 block text-sm">{journal[k]!.excerpt}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function PastEntries({
+  journal,
+  todayKey,
+  dateKey,
+  onPick,
+}: {
+  journal: Record<DateKey, JournalEntry>;
+  todayKey: DateKey;
+  dateKey: DateKey;
+  onPick: (k: DateKey) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const list = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return Object.keys(journal)
+      .filter((k) => k <= todayKey && hasEntry(journal[k]) && (!q || journal[k]!.excerpt?.toLowerCase().includes(q)))
+      .sort()
+      .reverse()
+      .slice(0, 30);
+  }, [journal, todayKey, query]);
+
+  return (
+    <Card title="Past entries" icon={BookOpen}>
+      <div className="relative mb-3">
+        <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search your journal…"
+          aria-label="Search past entries"
+          className="h-9 w-full rounded-full border border-line bg-panel pl-9 pr-8 text-sm outline-none focus:border-brand focus:bg-surface"
+        />
+        {query && (
+          <button type="button" onClick={() => setQuery("")} aria-label="Clear search" className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink">
+            <X className="size-3.5" />
+          </button>
+        )}
+      </div>
+      {list.length ? (
+        <ul className="scroll-slim -mx-2 max-h-96 space-y-1 overflow-y-auto px-2">
+          {list.map((k) => {
+            const j = journal[k]!;
+            const mood = j.mood ? MOODS[j.mood - 1] : undefined;
+            return (
+              <li key={k}>
+                <button
+                  type="button"
+                  onClick={() => onPick(k)}
+                  aria-current={k === dateKey ? "date" : undefined}
+                  className={cn(
+                    "flex w-full items-start gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors",
+                    k === dateKey ? "bg-brand-soft" : "hover:bg-panel",
+                  )}
+                >
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-panel text-base">{mood?.emoji ?? "·"}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-bold text-muted">{shortDate(k)}</span>
+                    <span className="line-clamp-2 text-sm">{j.excerpt || <i className="text-muted">Mood only</i>}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Empty>{query ? "No entries match." : "Your entries will show up here."}</Empty>
+      )}
+    </Card>
   );
 }

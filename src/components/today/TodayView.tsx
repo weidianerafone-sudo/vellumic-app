@@ -372,7 +372,7 @@ function WeekStrip({
               <span className="text-[11px] font-semibold text-muted">{WEEKDAYS_LETTER[i]}</span>
               <span
                 className={cn(
-                  "relative grid size-10 place-items-center rounded-full text-sm font-bold transition-colors sm:size-11",
+                  "relative grid size-8 place-items-center rounded-full text-[13px] font-bold transition-colors min-[400px]:size-9 sm:size-10 sm:text-sm md:size-11",
                   isSel ? "bg-brand text-on-brand" : "bg-panel group-hover:bg-brand-soft",
                   isToday && !isSel && "ring-2 ring-inset ring-brand",
                 )}

@@ -64,7 +64,7 @@ export function firstNameFromEmail(email: string): string {
   return raw ? raw[0].toUpperCase() + raw.slice(1) : "there";
 }
 
-const PROMPTS = [
+export const PROMPTS = [
   "What made today worth remembering?",
   "What's one thing you learned today?",
   "What drained your energy, and what gave it back?",
@@ -79,3 +79,15 @@ export function promptFor(dateKey: DateKey): string {
   const n = dateKey.split("-").reduce((a, b) => a + Number(b), 0);
   return PROMPTS[n % PROMPTS.length];
 }
+
+/** Ready-made journal structures the user can insert. */
+export const JOURNAL_TEMPLATES: { id: string; label: string; text: string }[] = [
+  {
+    id: "review",
+    label: "Daily review",
+    text: "What happened today:\n\n\nWhat went well:\n\n\nWhat I'd do differently:\n\n\nTomorrow I want to:\n",
+  },
+  { id: "wins", label: "3 wins, 1 lesson", text: "Win 1:\nWin 2:\nWin 3:\n\nLesson:\n" },
+  { id: "gratitude", label: "Gratitude", text: "Today I'm grateful for:\n1.\n2.\n3.\n\nOne person who made my day better:\n" },
+  { id: "feelings", label: "Check-in", text: "Right now I feel:\n\nBecause:\n\nWhat I need:\n" },
+];

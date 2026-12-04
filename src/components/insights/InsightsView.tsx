@@ -3,105 +3,225 @@
 import { useMemo, useState, type ReactNode } from "react";
 import {
   Archive,
+  ArrowDownRight,
+  ArrowUpRight,
+  BookOpen,
   CalendarRange,
   ChartColumn,
   CircleCheck,
+  Crown,
+  Flame,
   Grid3x3,
+  Lightbulb,
+  Minus,
   Percent,
   PieChart,
   Smile,
+  Sparkles,
+  Tag,
+  Trophy,
+  type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
+import { addDays, fromKey, toKey, WEEKDAYS_SHORT, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CATEGORIES, MOODS, categoryColor } from "@/lib/mock-data";
-import { CHART_CATEGORY_ORDER, lastNDays, startOfWeek } from "@/lib/stats";
-import { Card, PageHeader, PageSkeleton, StatTile } from "@/components/shell/ui";
+import { CATEGORIES, MOODS, categoryColor, type CalEvent } from "@/lib/mock-data";
+import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
+import { PageSkeleton } from "@/components/shell/ui";
 import { SummaryPanel } from "@/components/archive/ArchiveView";
 
 export function InsightsView() {
   const store = useVellumicData();
   if (!store) return <PageSkeleton />;
-  return <Insights store={store} />;
+  return <InsightsScreen store={store} />;
 }
+
+const RANGES = [7, 30, 90] as const;
+type RangeId = (typeof RANGES)[number];
 
 const fmtDay = (k: DateKey) =>
   fromKey(k).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 
-type RangeId = 30 | 90;
+type PeriodStats = { done: number; total: number; rate: number; avgMood: number; moodDays: number; journalDays: number };
 
-function Insights({ store }: { store: VellumicStore }) {
+function periodStats(events: CalEvent[], journal: VellumicStore["journal"], days: DateKey[]): PeriodStats {
+  const set = new Set(days);
+  const tasks = events.filter((e) => e.kind === "tasks" && set.has(e.date));
+  const done = tasks.filter((t) => t.done).length;
+  const moods = days.map((d) => journal[d]?.mood).filter((m): m is NonNullable<typeof m> => !!m);
+  return {
+    done,
+    total: tasks.length,
+    rate: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
+    avgMood: moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : 0,
+    moodDays: moods.length,
+    journalDays: days.filter((d) => hasEntry(journal[d])).length,
+  };
+}
+
+export function InsightsScreen({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal } = store;
   const [range, setRange] = useState<RangeId>(30);
 
   const days = useMemo(() => lastNDays(todayKey, range), [todayKey, range]);
+  const prevDays = useMemo(() => lastNDays(toKey(addDays(fromKey(todayKey), -range)), range), [todayKey, range]);
   const inRange = useMemo(() => new Set(days), [days]);
-
-  const tasks = events.filter((e) => e.kind === "tasks" && inRange.has(e.date));
-  const done = tasks.filter((t) => t.done).length;
-  const rate = tasks.length ? Math.round((done / tasks.length) * 100) : 0;
-  const moods = days.map((d) => journal[d]?.mood).filter((m): m is NonNullable<typeof m> => !!m);
-  const avgMood = moods.length ? moods.reduce((a, b) => a + b, 0) / moods.length : 0;
-  const archiveCount = events.filter((e) => e.kind === "moments" || e.kind === "projects" || e.kind === "findings").length;
+  const now = periodStats(events, journal, days);
+  const before = periodStats(events, journal, prevDays);
+  const rangeEvents = useMemo(() => events.filter((e) => inRange.has(e.date)), [events, inRange]);
 
   return (
     <div className="scroll-slim h-full overflow-y-auto">
-      <PageHeader
-        title="Insights"
-        subtitle="Patterns from your calendar, journal and archive."
-        actions={
-          <div className="flex rounded-full bg-panel p-1" role="radiogroup" aria-label="Time range">
-            {([30, 90] as const).map((r) => (
-              <button
-                key={r}
-                type="button"
-                role="radio"
-                aria-checked={range === r}
-                onClick={() => setRange(r)}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors",
-                  range === r ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
-                )}
-              >
-                Last {r} days
-              </button>
-            ))}
-          </div>
-        }
-      />
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">Insights</h1>
+          <p className="mt-1 text-sm text-muted">
+            {fmtDay(days[0])} – {fmtDay(days[days.length - 1])} · compared with the {range} days before
+          </p>
+        </div>
+        <div className="flex rounded-full bg-panel p-1" role="radiogroup" aria-label="Time range">
+          {RANGES.map((r) => (
+            <button
+              key={r}
+              type="button"
+              role="radio"
+              aria-checked={range === r}
+              onClick={() => setRange(r)}
+              className={cn(
+                "rounded-full px-4 py-1.5 text-xs font-semibold transition-colors",
+                range === r ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+              )}
+            >
+              {r} days
+            </button>
+          ))}
+        </div>
+      </header>
 
       <div className="space-y-6 px-4 py-6 md:px-8">
-        <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-          <StatTile icon={CircleCheck} label="Tasks done" value={done} hint={`of ${tasks.length} in ${range} days`} />
-          <StatTile icon={Percent} label="Completion" value={`${rate}%`} hint="tasks finished" />
-          <StatTile
+        {/* Headline numbers with change vs the previous period */}
+        <div className="grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
+          <DeltaTile icon={CircleCheck} label="Tasks done" value={String(now.done)} hint={`of ${now.total} planned`} delta={now.done - before.done} />
+          <DeltaTile icon={Percent} label="Completion" value={`${now.rate}%`} hint="of tasks finished" delta={now.rate - before.rate} unit="pts" />
+          <DeltaTile
             icon={Smile}
             label="Average mood"
-            value={avgMood ? MOODS[Math.round(avgMood) - 1].emoji : <span className="text-muted">–</span>}
-            hint={avgMood ? `${avgMood.toFixed(1)} / 5 over ${moods.length} days` : "no moods logged yet"}
+            value={now.avgMood ? `${MOODS[Math.round(now.avgMood) - 1].emoji} ${now.avgMood.toFixed(1)}` : "–"}
+            hint={now.moodDays ? `over ${now.moodDays} ${now.moodDays === 1 ? "day" : "days"}` : "no moods logged"}
+            delta={now.avgMood && before.avgMood ? Number((now.avgMood - before.avgMood).toFixed(1)) : null}
           />
-          <StatTile icon={Archive} label="Archive" value={archiveCount} hint="moments, projects & findings" />
+          <DeltaTile
+            icon={BookOpen}
+            label="Journaled"
+            value={String(now.journalDays)}
+            hint={`of ${range} days`}
+            delta={now.journalDays - before.journalDays}
+          />
         </div>
 
+        {/* Charts: two equal columns, equal-height cards */}
         <div className="grid gap-6 xl:grid-cols-2">
-          <Card title={`Mood, last ${range} days`} icon={Smile}>
+          <ChartCard title="Mood" subtitle={`Last ${range} days`} icon={Smile}>
             <MoodChart days={days} journal={journal} />
-          </Card>
-          <Card title="Tasks completed per week" icon={ChartColumn}>
+          </ChartCard>
+          <ChartCard title="Tasks completed" subtitle="Per week, last 8 weeks" icon={ChartColumn}>
             <WeeklyTasks store={store} />
-          </Card>
-          <Card title={`Where your time went, last ${range} days`} icon={PieChart}>
-            <CategoryBars store={store} inRange={inRange} />
-          </Card>
-          <Card title="Journaling, last 16 weeks" icon={Grid3x3}>
+          </ChartCard>
+          <ChartCard title="Weekly rhythm" subtitle="Items per weekday" icon={CalendarRange}>
+            <WeekdayPattern events={rangeEvents} />
+          </ChartCard>
+          <ChartCard title="Where your time went" subtitle="By category" icon={PieChart}>
+            <CategoryBars events={rangeEvents} />
+          </ChartCard>
+          <ChartCard title="Journaling" subtitle="Last 16 weeks" icon={Grid3x3}>
             <JournalHeatmap store={store} />
-          </Card>
+          </ChartCard>
+          <ChartCard title="Highlights" subtitle={`Last ${range} days`} icon={Crown}>
+            <Highlights store={store} rangeEvents={rangeEvents} days={days} />
+          </ChartCard>
+          <ChartCard title="Top tags" subtitle={`Last ${range} days`} icon={Tag}>
+            <TopTags events={rangeEvents} />
+          </ChartCard>
+          <ChartCard title="Archive" subtitle={`Saved in the last ${range} days`} icon={Archive}>
+            <ArchiveBreakdown events={events} inRange={inRange} />
+          </ChartCard>
         </div>
 
         <SummaryPanel todayKey={todayKey} />
       </div>
     </div>
   );
+}
+
+// ------------------------------------------------------------- layout pieces
+
+function DeltaTile({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  delta,
+  unit = "",
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint: string;
+  delta: number | null;
+  unit?: string;
+}) {
+  const up = delta !== null && delta > 0;
+  const down = delta !== null && delta < 0;
+  const Arrow = up ? ArrowUpRight : down ? ArrowDownRight : Minus;
+  return (
+    <div className="flex flex-col rounded-3xl border border-line bg-surface p-4 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-5">
+      <div className="mb-3 flex items-center gap-2 text-muted">
+        <Icon className="size-4" />
+        <span className="truncate text-xs font-semibold uppercase tracking-wider">{label}</span>
+      </div>
+      <div className="text-[28px] font-extrabold leading-none tracking-tight tabular-nums">{value}</div>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-3">
+        <span className="text-xs text-muted">{hint}</span>
+        {delta !== null && (
+          <span
+            className={cn(
+              "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
+              up && "bg-[color-mix(in_oklab,var(--ev-personal)_15%,transparent)] text-[var(--ev-personal)]",
+              down && "bg-[color-mix(in_oklab,var(--ev-health)_15%,transparent)] text-[var(--ev-health)]",
+              !up && !down && "bg-panel text-muted",
+            )}
+            title="Change compared with the previous period"
+          >
+            <Arrow className="size-3" />
+            {up ? "+" : ""}
+            {delta}
+            {unit && ` ${unit}`}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ChartCard({ title, subtitle, icon: Icon, children }: { title: string; subtitle: string; icon: LucideIcon; children: ReactNode }) {
+  return (
+    <section className="flex h-full flex-col rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_3px_rgb(0_0_0/0.05)] md:p-6">
+      <div className="mb-5 flex items-center gap-3">
+        <span className="grid size-9 place-items-center rounded-xl bg-brand-soft">
+          <Icon className="size-4" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[15px] font-bold leading-tight">{title}</h2>
+          <p className="text-xs text-muted">{subtitle}</p>
+        </div>
+      </div>
+      <div className="flex flex-1 flex-col justify-center">{children}</div>
+    </section>
+  );
+}
+
+function EmptyChart({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-line px-4 py-10 text-center text-sm text-muted">{children}</p>;
 }
 
 // ------------------------------------------------------------- tooltip
@@ -115,7 +235,7 @@ function ChartFrame({ tip, children }: { tip: Tip; children: ReactNode }) {
       {tip && (
         <div
           role="tooltip"
-          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-[0_10px_24px_-8px_rgb(17_24_39/0.35)]"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-xl border border-line bg-surface px-3 py-2 text-xs shadow-[0_10px_24px_-8px_rgb(0_0_0/0.35)]"
           style={{ left: tip.left, top: tip.top - 8 }}
         >
           {tip.content}
@@ -126,7 +246,7 @@ function ChartFrame({ tip, children }: { tip: Tip; children: ReactNode }) {
 }
 
 /** Position a tooltip above the hovered element, inside its chart. */
-function tipAt(el: HTMLElement | SVGElement, content: ReactNode): Tip {
+function tipAt(el: HTMLElement, content: ReactNode): Tip {
   const frame = el.closest("[data-chart]") as HTMLElement | null;
   if (!frame) return null;
   const a = el.getBoundingClientRect();
@@ -134,15 +254,77 @@ function tipAt(el: HTMLElement | SVGElement, content: ReactNode): Tip {
   return { left: a.left - f.left + a.width / 2, top: a.top - f.top, content };
 }
 
-// ------------------------------------------------------------- mood
+/** Vertical bar chart with a recessive grid, hover tooltips and an accessible table. */
+function Bars({
+  items,
+  height = 160,
+  highlightLast,
+  caption,
+}: {
+  items: { key: string; value: number; label: string; tip: ReactNode }[];
+  height?: number;
+  highlightLast?: boolean;
+  caption: string;
+}) {
+  const [tip, setTip] = useState<Tip>(null);
+  const max = Math.max(1, ...items.map((i) => i.value));
+  return (
+    <ChartFrame tip={tip}>
+      <div data-chart className="relative" style={{ height }}>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="absolute inset-x-0 border-t border-dashed border-line" style={{ top: `${i * 50}%` }} />
+        ))}
+        <span className="absolute -top-1 right-0 -translate-y-full text-[10px] tabular-nums text-muted">{max}</span>
+        <div className="absolute inset-0 flex items-end gap-1.5">
+          {items.map((it, i) => (
+            <div
+              key={it.key}
+              className="group flex h-full flex-1 items-end justify-center"
+              onMouseEnter={(e) => setTip(tipAt(e.currentTarget, it.tip))}
+              onMouseLeave={() => setTip(null)}
+            >
+              <div
+                className={cn(
+                  "w-full max-w-10 rounded-t-[6px] transition-opacity group-hover:opacity-75",
+                  highlightLast && i < items.length - 1 ? "bg-brand/45" : "bg-brand",
+                )}
+                style={{ height: it.value ? `${(it.value / max) * 100}%` : 3 }}
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex gap-1.5">
+        {items.map((it) => (
+          <span key={it.key} className="flex-1 text-center text-[10.5px] font-medium text-muted">
+            {it.label}
+          </span>
+        ))}
+      </div>
+      <table className="sr-only">
+        <caption>{caption}</caption>
+        <tbody>
+          {items.map((it) => (
+            <tr key={it.key}>
+              <th scope="row">{it.label}</th>
+              <td>{it.value}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ChartFrame>
+  );
+}
+
+// ------------------------------------------------------------- charts
 
 function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore["journal"] }) {
   const [tip, setTip] = useState<Tip>(null);
   const logged = days.filter((d) => journal[d]?.mood).length;
+  if (!logged) return <EmptyChart>No moods logged in this period yet. Pick one on the Journal or Today page.</EmptyChart>;
   return (
     <ChartFrame tip={tip}>
       <div data-chart className="flex gap-2">
-        {/* y axis: the five moods */}
         <div className="flex h-40 flex-col justify-between py-0.5 text-sm leading-none" aria-hidden>
           {[...MOODS].reverse().map((m) => (
             <span key={m.value} title={m.label}>
@@ -151,11 +333,10 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
           ))}
         </div>
         <div className="relative h-40 flex-1">
-          {/* recessive grid */}
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="absolute inset-x-0 border-t border-dashed border-line" style={{ top: `${i * 25}%` }} />
           ))}
-          <div className="absolute inset-0 flex items-end gap-[2px]">
+          <div className={cn("absolute inset-0 flex items-end", days.length > 31 ? "gap-px" : "gap-[3px]")}>
             {days.map((d) => {
               const mood = journal[d]?.mood;
               return (
@@ -177,10 +358,7 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
                   onMouseLeave={() => setTip(null)}
                 >
                   {mood ? (
-                    <div
-                      className="w-full rounded-t-[4px] bg-brand transition-opacity group-hover:opacity-80"
-                      style={{ height: `${(mood / 5) * 100}%` }}
-                    />
+                    <div className="w-full rounded-t-[4px] bg-brand transition-opacity group-hover:opacity-75" style={{ height: `${(mood / 5) * 100}%` }} />
                   ) : (
                     <div className="h-[3px] w-full rounded-full bg-line" />
                   )}
@@ -192,7 +370,9 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
       </div>
       <div className="mt-2 flex justify-between pl-7 text-[11px] text-muted">
         <span>{fmtDay(days[0])}</span>
-        <span>{logged} of {days.length} days logged</span>
+        <span>
+          {logged} of {days.length} days logged
+        </span>
         <span>Today</span>
       </div>
       <table className="sr-only">
@@ -210,10 +390,7 @@ function MoodChart({ days, journal }: { days: DateKey[]; journal: VellumicStore[
   );
 }
 
-// ------------------------------------------------------------- weekly tasks
-
 function WeeklyTasks({ store }: { store: VellumicStore }) {
-  const [tip, setTip] = useState<Tip>(null);
   const weeks = useMemo(() => {
     const thisWeek = startOfWeek(fromKey(store.todayKey));
     return Array.from({ length: 8 }, (_, i) => {
@@ -224,80 +401,77 @@ function WeeklyTasks({ store }: { store: VellumicStore }) {
       return { from, done: inWeek.filter((t) => t.done).length, total: inWeek.length };
     });
   }, [store.events, store.todayKey]);
-  const max = Math.max(1, ...weeks.map((w) => w.done));
-  const latest = weeks[weeks.length - 1];
 
+  if (!weeks.some((w) => w.total)) return <EmptyChart>No tasks in the last 8 weeks.</EmptyChart>;
   return (
-    <ChartFrame tip={tip}>
-      <div data-chart className="relative h-40">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="absolute inset-x-0 border-t border-dashed border-line" style={{ top: `${i * 50}%` }} />
-        ))}
-        <span className="absolute -top-0.5 right-0 text-[10px] text-muted">{max}</span>
-        <div className="absolute inset-0 flex items-end gap-[2px] px-1">
-          {weeks.map((w, i) => (
-            <div
-              key={w.from}
-              className="group flex h-full flex-1 items-end justify-center px-[12%]"
-              onMouseEnter={(e) =>
-                setTip(
-                  tipAt(
-                    e.currentTarget,
-                    <>
-                      <span className="font-semibold">Week of {fmtDay(w.from)}</span>
-                      <br />
-                      {w.done} done of {w.total}
-                    </>,
-                  ),
-                )
-              }
-              onMouseLeave={() => setTip(null)}
-            >
-              <div
-                className={cn(
-                  "w-full rounded-t-[4px] transition-opacity group-hover:opacity-80",
-                  i === weeks.length - 1 ? "bg-brand" : "bg-brand/55",
-                )}
-                style={{ height: w.done ? `${(w.done / max) * 100}%` : 3 }}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="mt-2 flex justify-between text-[11px] text-muted">
-        <span>8 weeks ago</span>
-        <span>
-          This week: <span className="font-semibold text-ink">{latest.done}</span> done
-        </span>
-      </div>
-      <table className="sr-only">
-        <caption>Tasks completed per week</caption>
-        <tbody>
-          {weeks.map((w) => (
-            <tr key={w.from}>
-              <th scope="row">Week of {w.from}</th>
-              <td>{w.done} of {w.total}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </ChartFrame>
+    <Bars
+      caption="Tasks completed per week"
+      highlightLast
+      items={weeks.map((w, i) => ({
+        key: w.from,
+        value: w.done,
+        label: i === weeks.length - 1 ? "Now" : fromKey(w.from).toLocaleDateString("en-US", { month: "short", day: "numeric" }),
+        tip: (
+          <>
+            <span className="font-semibold">Week of {fmtDay(w.from)}</span>
+            <br />
+            {w.done} done of {w.total}
+          </>
+        ),
+      }))}
+    />
   );
 }
 
-// ------------------------------------------------------------- categories
+function WeekdayPattern({ events }: { events: CalEvent[] }) {
+  const counts = WEEKDAYS_SHORT.map((_, i) => events.filter((e) => fromKey(e.date).getDay() === i).length);
+  if (!counts.some(Boolean)) return <EmptyChart>Nothing recorded in this period.</EmptyChart>;
+  const best = counts.indexOf(Math.max(...counts));
+  return (
+    <>
+      <Bars
+        caption="Items per weekday"
+        items={WEEKDAYS_SHORT.map((d, i) => ({
+          key: d,
+          value: counts[i],
+          label: d,
+          tip: (
+            <>
+              <span className="font-semibold">{d}</span>
+              <br />
+              {counts[i]} {counts[i] === 1 ? "item" : "items"}
+            </>
+          ),
+        }))}
+      />
+      <p className="mt-4 text-center text-xs text-muted">
+        Your busiest day is <span className="font-semibold text-ink">{WEEKDAY_LONG[best]}</span>.
+      </p>
+    </>
+  );
+}
 
-function CategoryBars({ store, inRange }: { store: VellumicStore; inRange: Set<DateKey> }) {
+const WEEKDAY_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function CategoryBars({ events }: { events: CalEvent[] }) {
   const counts = CHART_CATEGORY_ORDER.map((id) => ({
     id,
     label: CATEGORIES.find((c) => c.id === id)!.label,
-    count: store.events.filter((e) => e.category === id && inRange.has(e.date)).length,
+    count: events.filter((e) => e.category === id).length,
   }));
-  const max = Math.max(1, ...counts.map((c) => c.count));
   const total = counts.reduce((a, c) => a + c.count, 0);
-
+  if (!total) return <EmptyChart>Nothing recorded in this period.</EmptyChart>;
+  const max = Math.max(1, ...counts.map((c) => c.count));
   return (
     <div>
+      {/* Stacked share bar, then one labelled row per category */}
+      <div className="mb-5 flex h-3 overflow-hidden rounded-full bg-panel" aria-hidden>
+        {counts
+          .filter((c) => c.count)
+          .map((c) => (
+            <span key={c.id} className="h-full border-r-2 border-surface last:border-r-0" style={{ width: `${(c.count / total) * 100}%`, backgroundColor: categoryColor(c.id) }} />
+          ))}
+      </div>
       <ul className="space-y-3.5">
         {counts.map((c) => (
           <li key={c.id}>
@@ -306,28 +480,19 @@ function CategoryBars({ store, inRange }: { store: VellumicStore; inRange: Set<D
                 <span className="size-2.5 rounded-full" style={{ backgroundColor: categoryColor(c.id) }} />
                 {c.label}
               </span>
-              <span className="text-muted">
-                <span className="font-semibold text-ink">{c.count}</span>
-                {total ? ` · ${Math.round((c.count / total) * 100)}%` : ""}
+              <span className="text-muted tabular-nums">
+                <span className="font-semibold text-ink">{c.count}</span> · {Math.round((c.count / total) * 100)}%
               </span>
             </div>
-            <div className="h-2.5 rounded-full bg-panel">
-              <div
-                className="h-full rounded-full"
-                style={{ width: `${(c.count / max) * 100}%`, backgroundColor: categoryColor(c.id), minWidth: c.count ? 6 : 0 }}
-              />
+            <div className="h-2 rounded-full bg-panel">
+              <div className="h-full rounded-full" style={{ width: `${(c.count / max) * 100}%`, backgroundColor: categoryColor(c.id), minWidth: c.count ? 6 : 0 }} />
             </div>
           </li>
         ))}
       </ul>
-      <p className="mt-4 flex items-center gap-1.5 text-[11px] text-muted">
-        <CalendarRange className="size-3.5" /> Counts tasks, logs and archive items by category.
-      </p>
     </div>
   );
 }
-
-// ------------------------------------------------------------- heatmap
 
 const MOOD_STEP = ["", "22%", "38%", "55%", "75%", "100%"];
 
@@ -336,9 +501,8 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
   const { journal, todayKey } = store;
   const end = fromKey(todayKey);
   const start = addDays(startOfWeek(end), -15 * 7);
-  const weeks = Array.from({ length: 16 }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => toKey(addDays(start, w * 7 + d))),
-  );
+  const cells = Array.from({ length: 16 * 7 }, (_, i) => toKey(addDays(start, Math.floor(i / 7) * 7 + (i % 7))));
+  const written = cells.filter((k) => k <= todayKey && hasEntry(journal[k])).length;
 
   return (
     <ChartFrame tip={tip}>
@@ -351,15 +515,11 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
           ))}
         </div>
         <div className="grid flex-1 grid-flow-col grid-rows-7 gap-[3px]" style={{ gridTemplateColumns: "repeat(16, minmax(0, 1fr))" }}>
-          {weeks.flat().map((k) => {
+          {cells.map((k) => {
             const j = journal[k];
             const future = k > todayKey;
-            const written = !!(j?.excerpt || j?.mood);
-            const bg = future
-              ? "transparent"
-              : written
-                ? `color-mix(in oklab, var(--brand) ${MOOD_STEP[j?.mood ?? 2]}, var(--surface))`
-                : "var(--panel)";
+            const has = hasEntry(j);
+            const bg = future ? "transparent" : has ? `color-mix(in oklab, var(--brand) ${MOOD_STEP[j?.mood ?? 2]}, var(--surface))` : "var(--panel)";
             return (
               <div
                 key={k}
@@ -373,7 +533,7 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
                       <>
                         <span className="font-semibold">{fmtDay(k)}</span>
                         <br />
-                        {written ? (j?.mood ? `${MOODS[j.mood - 1].emoji} ${MOODS[j.mood - 1].label}` : "Written") : "No entry"}
+                        {has ? (j?.mood ? `${MOODS[j.mood - 1].emoji} ${MOODS[j.mood - 1].label}` : "Written") : "No entry"}
                       </>,
                     ),
                   )
@@ -384,19 +544,120 @@ function JournalHeatmap({ store }: { store: VellumicStore }) {
           })}
         </div>
       </div>
-      <div className="mt-3 flex items-center justify-end gap-1.5 text-[11px] text-muted">
-        <span>No entry</span>
-        <span className="size-3 rounded-[3px] bg-panel ring-1 ring-inset ring-line/60" />
-        {[1, 2, 3, 4, 5].map((m) => (
-          <span
-            key={m}
-            className="size-3 rounded-[3px]"
-            title={MOODS[m - 1].label}
-            style={{ backgroundColor: `color-mix(in oklab, var(--brand) ${MOOD_STEP[m]}, var(--surface))` }}
-          />
-        ))}
-        <span>Better mood</span>
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted">
+        <span>{written} days written</span>
+        <span className="flex items-center gap-1.5">
+          No entry
+          <span className="size-3 rounded-[3px] bg-panel ring-1 ring-inset ring-line/60" />
+          {[1, 2, 3, 4, 5].map((m) => (
+            <span
+              key={m}
+              className="size-3 rounded-[3px]"
+              title={MOODS[m - 1].label}
+              style={{ backgroundColor: `color-mix(in oklab, var(--brand) ${MOOD_STEP[m]}, var(--surface))` }}
+            />
+          ))}
+          Better mood
+        </span>
       </div>
     </ChartFrame>
+  );
+}
+
+function Highlights({ store, rangeEvents, days }: { store: VellumicStore; rangeEvents: CalEvent[]; days: DateKey[] }) {
+  const { journal, todayKey } = store;
+  const doneByDay = new Map<DateKey, number>();
+  for (const e of rangeEvents) if (e.kind === "tasks" && e.done) doneByDay.set(e.date, (doneByDay.get(e.date) ?? 0) + 1);
+  const bestDay = [...doneByDay.entries()].sort((a, b) => b[1] - a[1])[0];
+
+  const catCounts = CATEGORIES.map((c) => ({ c, n: rangeEvents.filter((e) => e.category === c.id).length })).sort((a, b) => b.n - a.n);
+  const topCat = catCounts[0]?.n ? catCounts[0] : null;
+
+  const happiest = days.filter((d) => journal[d]?.mood === 5).length;
+
+  const rows: { icon: LucideIcon; label: string; value: ReactNode }[] = [
+    {
+      icon: Trophy,
+      label: "Most productive day",
+      value: bestDay ? `${fmtDay(bestDay[0])} · ${bestDay[1]} done` : "–",
+    },
+    {
+      icon: PieChart,
+      label: "Top category",
+      value: topCat ? (
+        <span className="inline-flex items-center gap-1.5">
+          <span className="size-2 rounded-full" style={{ backgroundColor: topCat.c.color }} />
+          {topCat.c.label} · {topCat.n}
+        </span>
+      ) : (
+        "–"
+      ),
+    },
+    { icon: Flame, label: "Current streak", value: `${currentStreak(journal, todayKey)} days` },
+    { icon: Crown, label: "Longest streak", value: `${longestStreak(journal)} days` },
+    { icon: Smile, label: "Great days", value: happiest ? `${happiest} 😄` : "–" },
+  ];
+
+  return (
+    <ul className="divide-y divide-line">
+      {rows.map(({ icon: Icon, label, value }) => (
+        <li key={label} className="flex items-center gap-3 py-3 first:pt-0 last:pb-0">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-panel">
+            <Icon className="size-4" />
+          </span>
+          <span className="flex-1 text-sm text-muted">{label}</span>
+          <span className="text-right text-sm font-semibold tabular-nums">{value}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function TopTags({ events }: { events: CalEvent[] }) {
+  const counts = new Map<string, number>();
+  for (const e of events) for (const t of e.tags ?? []) counts.set(t, (counts.get(t) ?? 0) + 1);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  if (!top.length) return <EmptyChart>No tags used yet. Add tags when you create events or archive items.</EmptyChart>;
+  const max = top[0][1];
+  return (
+    <ul className="space-y-3">
+      {top.map(([tag, n]) => (
+        <li key={tag} className="flex items-center gap-3">
+          <span className="w-28 shrink-0 truncate text-sm font-semibold">#{tag}</span>
+          <div className="h-2.5 flex-1 rounded-full bg-panel">
+            <div className="h-full rounded-full bg-brand" style={{ width: `${(n / max) * 100}%` }} />
+          </div>
+          <span className="w-8 text-right text-sm tabular-nums text-muted">{n}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ArchiveBreakdown({ events, inRange }: { events: CalEvent[]; inRange: Set<DateKey> }) {
+  const types = [
+    { kind: "moments", label: "Moments", icon: Sparkles },
+    { kind: "projects", label: "Projects", icon: Trophy },
+    { kind: "findings", label: "Findings", icon: Lightbulb },
+  ] as const;
+  const total = events.filter((e) => e.kind === "moments" || e.kind === "projects" || e.kind === "findings").length;
+  return (
+    <div>
+      <div className="grid grid-cols-3 gap-3">
+        {types.map(({ kind, label, icon: Icon }) => {
+          const n = events.filter((e) => e.kind === kind && inRange.has(e.date)).length;
+          return (
+            <div key={kind} className="rounded-2xl bg-panel p-4 text-center">
+              <Icon className="mx-auto mb-2 size-5" />
+              <div className="text-2xl font-extrabold tabular-nums">{n}</div>
+              <div className="text-xs font-semibold text-muted">{label}</div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-center text-xs text-muted">
+        {total} {total === 1 ? "item" : "items"} in your archive in total
+      </p>
+    </div>
   );
 }
