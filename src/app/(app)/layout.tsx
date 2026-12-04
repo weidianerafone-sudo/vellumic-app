@@ -1,10 +1,12 @@
 import { IconRail, MobileTabBar } from "@/components/shell/IconRail";
 import { DataProvider } from "@/lib/data-store";
+import { ReminderScheduler } from "@/components/reminders/ReminderScheduler";
 
 /** Shared app shell: icon rail on the left (bottom tab bar on phones). */
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <DataProvider>
+      <ReminderScheduler />
       <div className="flex h-dvh bg-canvas text-ink md:p-3 lg:p-4">
         <div className="flex min-w-0 flex-1 overflow-hidden bg-surface md:rounded-3xl md:border md:border-line md:shadow-[0_20px_50px_-20px_rgb(0_0_0/0.25)]">
           <IconRail />

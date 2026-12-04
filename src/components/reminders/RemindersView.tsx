@@ -1,100 +1,213 @@
 "use client";
 
-import { timeRange } from "@/lib/time";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { AlarmClock, BellRing, CalendarClock, Flame, Mail } from "lucide-react";
+import {
+  AlarmClock,
+  BellRing,
+  CalendarClock,
+  CalendarPlus,
+  Check,
+  CircleCheck,
+  Flame,
+  Mail,
+  MoveRight,
+  PenLine,
+  Plus,
+  RotateCcw,
+  Sun,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { categoryColor, type CalEvent } from "@/lib/mock-data";
-import { currentStreak, hasEntry, isOverdue } from "@/lib/stats";
-import { DeleteButton } from "@/components/dashboard/DayDetails";
-import { Card, EmptyNote, PageHeader, PageSkeleton, btnPrimary } from "@/components/shell/ui";
+import { CATEGORIES, categoryColor, type CalEvent, type CategoryId } from "@/lib/mock-data";
+import { currentStreak, hasEntry, lastNDays } from "@/lib/stats";
+import { endOf, fromMin, timeRange, toMin } from "@/lib/time";
+import {
+  askNotificationPermission,
+  notificationPermission,
+  saveReminders,
+  showNotification,
+  useReminderSettings,
+  type NotifyPermission,
+} from "@/lib/reminders";
+import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
+import { TimePicker } from "@/components/ui/time-picker";
+import { Card, PageSkeleton } from "@/components/shell/ui";
 
 export function RemindersView() {
   const store = useVellumicData();
   if (!store) return <PageSkeleton />;
-  return <Reminders store={store} />;
+  return <RemindersScreen store={store} />;
 }
 
-const dayLabel = (key: DateKey, todayKey: DateKey) => {
-  if (key === todayKey) return "Today";
-  if (key === toKey(addDays(fromKey(todayKey), 1))) return "Tomorrow";
-  return fromKey(key).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" });
-};
+const DAY_MS = 86_400_000;
+const daysBetween = (a: DateKey, b: DateKey) => Math.round((fromKey(b).getTime() - fromKey(a).getTime()) / DAY_MS);
 
-function Reminders({ store }: { store: VellumicStore }) {
+function relativeDay(key: DateKey, todayKey: DateKey) {
+  const d = daysBetween(todayKey, key);
+  if (d === 0) return "Today";
+  if (d === 1) return "Tomorrow";
+  if (d === -1) return "Yesterday";
+  if (d < 0) return `${-d} days ago`;
+  if (d < 7) return fromKey(key).toLocaleDateString("en-US", { weekday: "long" });
+  return `In ${d} days`;
+}
+
+/** "in 2h 15m", "now", "ended" for a task today. */
+function relativeTime(e: CalEvent, nowMin: number) {
+  if (!e.time) return "Any time";
+  const start = toMin(e.time);
+  const end = toMin(endOf(e)!);
+  if (nowMin >= start && nowMin < end) return "Happening now";
+  if (nowMin >= end) return "Time passed";
+  const diff = start - nowMin;
+  const h = Math.floor(diff / 60);
+  const m = diff % 60;
+  return `In ${h ? `${h}h ` : ""}${m ? `${m}m` : ""}`.trim();
+}
+
+export function RemindersScreen({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal } = store;
+  const [nowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  const tomorrowKey = toKey(addDays(fromKey(todayKey), 1));
   const horizon = toKey(addDays(fromKey(todayKey), 14));
+  const weekEnd = toKey(addDays(fromKey(todayKey), 7));
 
-  const overdue = events
-    .filter((e) => isOverdue(e, todayKey))
-    .sort((a, b) => a.date.localeCompare(b.date));
+  const tasks = useMemo(() => events.filter((e) => e.kind === "tasks"), [events]);
+  const byTime = (a: CalEvent, b: CalEvent) => a.date.localeCompare(b.date) || (a.time ?? "99").localeCompare(b.time ?? "99");
 
-  const upcoming = events
-    .filter((e) => e.kind === "tasks" && !e.done && e.date >= todayKey && e.date <= horizon)
-    .sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "99").localeCompare(b.time ?? "99"));
+  const overdue = tasks.filter((t) => !t.done && t.date < todayKey).sort(byTime);
+  const today = tasks.filter((t) => !t.done && t.date === todayKey).sort(byTime);
+  const upcoming = tasks.filter((t) => !t.done && t.date > todayKey && t.date <= horizon).sort(byTime);
+  const thisWeek = tasks.filter((t) => !t.done && t.date > todayKey && t.date <= weekEnd).length;
+  const recentDone = tasks
+    .filter((t) => t.done && t.date <= todayKey && t.date >= toKey(addDays(fromKey(todayKey), -7)))
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
 
-  const byDay = new Map<DateKey, CalEvent[]>();
-  for (const e of upcoming) byDay.set(e.date, [...(byDay.get(e.date) ?? []), e]);
+  const upcomingByDay = useMemo(() => {
+    const map = new Map<DateKey, CalEvent[]>();
+    for (const t of upcoming) map.set(t.date, [...(map.get(t.date) ?? []), t]);
+    return [...map.entries()];
+  }, [upcoming]);
 
   const streak = currentStreak(journal, todayKey);
-  const wroteToday = hasEntry(journal[todayKey]);
+  const moveTo = (id: string, date: DateKey) => store.updateEvent(id, { date });
 
   return (
     <div className="scroll-slim h-full overflow-y-auto">
-      <PageHeader title="Reminders" subtitle="What needs your attention, and your writing streak." />
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
+        <div className="min-w-0 flex-1 basis-full sm:basis-auto">
+          <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">Reminders</h1>
+          <p className="mt-1 text-sm text-muted">
+            {overdue.length + today.length + thisWeek === 0
+              ? "You're all caught up."
+              : [
+                  overdue.length && `${overdue.length} overdue`,
+                  today.length && `${today.length} today`,
+                  thisWeek && `${thisWeek} this week`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+          </p>
+        </div>
+        <Link href="/" className="inline-flex h-10 items-center gap-2 rounded-full border border-line px-4 text-sm font-semibold hover:bg-panel">
+          <CalendarClock className="size-4" /> Open calendar
+        </Link>
+      </header>
 
-      <div className="grid gap-6 px-4 py-6 md:px-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <div className="space-y-6">
-          <Card title={`Overdue (${overdue.length})`} icon={AlarmClock}>
-            {overdue.length ? (
-              <TaskRows items={overdue} store={store} showDate />
+      <div className="grid gap-6 px-4 py-6 md:px-8 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        {/* ---------------- left ---------------- */}
+        <div className="min-w-0 space-y-6">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Tile icon={AlarmClock} label="Overdue" value={overdue.length} tone={overdue.length ? "alert" : undefined} />
+            <Tile icon={Sun} label="Today" value={today.length} />
+            <Tile icon={CalendarClock} label="Next 7 days" value={thisWeek} />
+            <Tile icon={Flame} label="Streak" value={streak} suffix={streak === 1 ? "day" : "days"} />
+          </div>
+
+          <QuickAdd todayKey={todayKey} onAdd={(date, t) => store.addEvent(date, t)} />
+
+          {overdue.length > 0 && (
+            <Section icon={AlarmClock} title="Overdue" count={overdue.length} tone="alert">
+              {overdue.map((t) => (
+                <Row key={t.id} t={t} store={store} meta={<span className="font-semibold text-[var(--ev-health)]">{relativeDay(t.date, todayKey)}</span>}>
+                  <ActionButton onClick={() => moveTo(t.id, todayKey)} label="Move to today" icon={MoveRight}>
+                    Today
+                  </ActionButton>
+                </Row>
+              ))}
+            </Section>
+          )}
+
+          <Section icon={Sun} title="Today" count={today.length}>
+            {today.length ? (
+              today.map((t) => (
+                <Row
+                  key={t.id}
+                  t={t}
+                  store={store}
+                  meta={
+                    <span className={cn(relativeTime(t, nowMin) === "Happening now" && "font-semibold text-ink")}>
+                      {relativeTime(t, nowMin)}
+                    </span>
+                  }
+                >
+                  <ActionButton onClick={() => moveTo(t.id, tomorrowKey)} label="Snooze to tomorrow" icon={RotateCcw}>
+                    Tomorrow
+                  </ActionButton>
+                </Row>
+              ))
             ) : (
-              <EmptyNote>Nothing overdue. Nice work!</EmptyNote>
+              <Empty>Nothing left for today. Enjoy it ✨</Empty>
             )}
-          </Card>
+          </Section>
 
-          <Card title="Next 14 days" icon={CalendarClock}>
-            {byDay.size ? (
-              <div className="space-y-5">
-                {[...byDay.entries()].map(([day, items]) => (
+          <Section icon={CalendarClock} title="Next 14 days" count={upcoming.length}>
+            {upcomingByDay.length ? (
+              <div className="space-y-4">
+                {upcomingByDay.map(([day, list]) => (
                   <div key={day}>
-                    <h3 className="mb-1.5 text-xs font-bold uppercase tracking-wider text-muted">
-                      {dayLabel(day, todayKey)}
-                    </h3>
-                    <TaskRows items={items} store={store} />
+                    <p className="mb-1 px-1 text-xs font-bold uppercase tracking-wider text-muted">
+                      {relativeDay(day, todayKey)} ·{" "}
+                      {fromKey(day).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                    </p>
+                    {list.map((t) => (
+                      <Row key={t.id} t={t} store={store}>
+                        <ActionButton onClick={() => moveTo(t.id, toKey(addDays(fromKey(t.date), 1)))} label="Push one day" icon={RotateCcw}>
+                          +1 day
+                        </ActionButton>
+                      </Row>
+                    ))}
                   </div>
                 ))}
               </div>
             ) : (
-              <EmptyNote>No open tasks in the next two weeks.</EmptyNote>
+              <Empty>No open tasks in the next two weeks.</Empty>
             )}
-          </Card>
+          </Section>
+
+          {recentDone.length > 0 && (
+            <Section icon={CircleCheck} title="Done this week" count={recentDone.length}>
+              {recentDone.map((t) => (
+                <Row key={t.id} t={t} store={store} meta={relativeDay(t.date, todayKey)} />
+              ))}
+            </Section>
+          )}
         </div>
 
-        <aside className="space-y-6">
-          <Card title="Journaling streak" icon={Flame}>
-            <div className="flex items-end gap-2">
-              <span className="text-5xl font-extrabold leading-none">{streak}</span>
-              <span className="pb-1 text-sm text-muted">{streak === 1 ? "day" : "days"} in a row</span>
-            </div>
-            <p className="mt-3 text-sm text-muted">
-              {wroteToday
-                ? "You've written today. See you tomorrow!"
-                : streak
-                  ? "Write today to keep your streak going."
-                  : "Write a few lines today to start a streak."}
-            </p>
-            {!wroteToday && (
-              <Link href="/journal" className={`${btnPrimary} mt-4 w-full`}>
-                <BellRing className="size-4" /> Write today&apos;s entry
-              </Link>
-            )}
-          </Card>
-
+        {/* ---------------- right ---------------- */}
+        <aside className="min-w-0 space-y-6">
+          <StreakCard journal={journal} todayKey={todayKey} streak={streak} />
+          <BrowserReminders />
           <Card title="Email reminders" icon={Mail}>
             <p className="text-sm leading-relaxed text-muted">
-              A daily email nudge to write is coming soon. It needs an email service (Resend) to be set up first.
+              Coming soon: a daily email nudge that works even when Vellumic is closed. It needs an email service
+              (Resend) to be connected first.
             </p>
           </Card>
         </aside>
@@ -103,31 +216,362 @@ function Reminders({ store }: { store: VellumicStore }) {
   );
 }
 
-function TaskRows({ items, store, showDate }: { items: CalEvent[]; store: VellumicStore; showDate?: boolean }) {
+// ------------------------------------------------------------------ pieces
+
+function Tile({
+  icon: Icon,
+  label,
+  value,
+  suffix,
+  tone,
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: number;
+  suffix?: string;
+  tone?: "alert";
+}) {
   return (
-    <ul className="space-y-1">
-      {items.map((t) => (
-        <li key={t.id} className="group flex items-center rounded-xl hover:bg-panel">
+    <div
+      className={cn(
+        "rounded-3xl border p-4",
+        tone === "alert" ? "border-transparent bg-[var(--ev-health)] text-white" : "border-line bg-surface",
+      )}
+    >
+      <div className={cn("mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider", tone ? "text-white/85" : "text-muted")}>
+        <Icon className="size-4" /> {label}
+      </div>
+      <div className="text-[28px] font-extrabold leading-none">
+        {value}
+        {suffix && <span className={cn("ml-1 text-sm font-semibold", tone ? "text-white/85" : "text-muted")}>{suffix}</span>}
+      </div>
+    </div>
+  );
+}
+
+function Section({
+  icon: Icon,
+  title,
+  count,
+  tone,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  count: number;
+  tone?: "alert";
+  children: ReactNode;
+}) {
+  return (
+    <section className={cn("rounded-3xl border bg-surface p-4 md:p-5", tone === "alert" ? "border-[color-mix(in_oklab,var(--ev-health)_40%,transparent)]" : "border-line")}>
+      <div className="mb-3 flex items-center gap-2.5 px-1">
+        <span
+          className={cn(
+            "grid size-8 place-items-center rounded-lg",
+            tone === "alert" ? "bg-[var(--ev-health)] text-white" : "bg-brand-soft",
+          )}
+        >
+          <Icon className="size-4" />
+        </span>
+        <h2 className="flex-1 text-[15px] font-bold">{title}</h2>
+        <span className="rounded-full bg-panel px-2.5 py-0.5 text-xs font-semibold text-muted">{count}</span>
+      </div>
+      <div className="space-y-1">{children}</div>
+    </section>
+  );
+}
+
+function Row({ t, store, meta, children }: { t: CalEvent; store: VellumicStore; meta?: ReactNode; children?: ReactNode }) {
+  const cat = CATEGORIES.find((c) => c.id === t.category)!;
+  return (
+    <div className="group flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors hover:bg-panel">
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={!!t.done}
+        aria-label={t.done ? "Mark as not done" : "Mark as done"}
+        onClick={() => store.toggleDone(t.id)}
+        className={cn(
+          "grid size-6 shrink-0 place-items-center rounded-full border-2 transition-colors",
+          t.done ? "border-transparent text-white" : "border-faint hover:border-ink",
+        )}
+        style={t.done ? { backgroundColor: cat.color } : undefined}
+      >
+        {t.done && <Check className="size-3.5" strokeWidth={3.5} />}
+      </button>
+      <div className="min-w-0 flex-1">
+        <p className={cn("truncate text-sm font-semibold", t.done && "text-muted line-through")}>{t.title}</p>
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">
+          <span className="flex items-center gap-1">
+            <span className="size-2 rounded-full" style={{ backgroundColor: cat.color }} /> {cat.label}
+          </span>
+          {t.time && <span className="tabular-nums">{timeRange(t)}</span>}
+          {meta && <span>· {meta}</span>}
+        </p>
+      </div>
+      <div className="flex shrink-0 items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+        {children}
+        <button
+          type="button"
+          onClick={() => store.deleteEvent(t.id)}
+          aria-label={`Delete "${t.title}"`}
+          className="grid size-8 place-items-center rounded-full text-muted hover:bg-line hover:text-[var(--ev-health)]"
+        >
+          <X className="size-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function ActionButton({
+  onClick,
+  label,
+  icon: Icon,
+  children,
+}: {
+  onClick: () => void;
+  label: string;
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="inline-flex h-8 items-center gap-1 rounded-full border border-line bg-surface px-3 text-xs font-semibold hover:bg-brand hover:text-on-brand"
+    >
+      <Icon className="size-3.5" /> {children}
+    </button>
+  );
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{children}</p>;
+}
+
+/** Add a task with a date and time in one line. */
+function QuickAdd({
+  todayKey,
+  onAdd,
+}: {
+  todayKey: DateKey;
+  onAdd: (date: DateKey, t: { title: string; kind: "tasks"; category: CategoryId; time?: string; endTime?: string }) => void;
+}) {
+  const [title, setTitle] = useState("");
+  const [date, setDate] = useState<DateKey>(todayKey);
+  const [time, setTime] = useState("");
+  const [category, setCategory] = useState<CategoryId>("work");
+  const [added, setAdded] = useState<string | null>(null);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t) return;
+    onAdd(date, {
+      title: t,
+      kind: "tasks",
+      category,
+      ...(time ? { time, endTime: fromMin(Math.min(toMin(time) + 30, 23 * 60 + 59)) } : {}),
+    });
+    setTitle("");
+    setAdded(t);
+    setTimeout(() => setAdded(null), 2500);
+  }
+
+  return (
+    <form onSubmit={submit} className="rounded-3xl border border-line bg-panel p-4 md:p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <CalendarPlus className="size-4" />
+        <h2 className="text-[15px] font-bold">Add a reminder</h2>
+        {added && <span className="ml-auto text-xs font-semibold animate-in fade-in">Added “{added}” ✓</span>}
+      </div>
+      <input
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        maxLength={300}
+        placeholder="Remind me to…"
+        aria-label="Reminder title"
+        className="h-11 w-full rounded-xl border border-line bg-surface px-4 text-sm outline-none focus:border-brand"
+      />
+      <div className="mt-2 grid gap-2 sm:grid-cols-[1fr_1fr_auto]">
+        <DatePicker value={date} onChange={setDate} todayKey={todayKey} />
+        <TimePicker value={time} onChange={setTime} placeholder="Any time" clearLabel="Any time" />
+        <Button type="submit" disabled={!title.trim()} className="h-10">
+          <Plus className="size-4" /> Add
+        </Button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        {CATEGORIES.map((c) => (
           <button
+            key={c.id}
             type="button"
-            role="checkbox"
-            aria-checked={!!t.done}
-            onClick={() => store.toggleDone(t.id)}
-            className="flex min-w-0 flex-1 items-center gap-3 px-2 py-2 text-left"
-          >
-            <span className="size-5 shrink-0 rounded-full border-2 border-faint" />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{t.title}</span>
-            {showDate && (
-              <span className="shrink-0 text-xs font-semibold text-[var(--ev-health)]">
-                {fromKey(t.date).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
-              </span>
+            aria-pressed={category === c.id}
+            onClick={() => setCategory(c.id)}
+            className={cn(
+              "flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11.5px] font-semibold transition-colors",
+              category === c.id ? "border-transparent bg-brand text-on-brand" : "border-line bg-surface text-muted hover:text-ink",
             )}
-            {t.time && <span className="shrink-0 text-xs tabular-nums text-muted">{timeRange(t)}</span>}
-            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(t.category) }} />
+          >
+            <span className="size-1.5 rounded-full" style={{ backgroundColor: categoryColor(c.id) }} />
+            {c.label}
           </button>
-          <DeleteButton label={t.title} onClick={() => store.deleteEvent(t.id)} />
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+    </form>
+  );
+}
+
+function StreakCard({ journal, todayKey, streak }: { journal: VellumicStore["journal"]; todayKey: DateKey; streak: number }) {
+  const days = lastNDays(todayKey, 7);
+  const wroteToday = hasEntry(journal[todayKey]);
+  return (
+    <Card title="Journaling streak" icon={Flame}>
+      <div className="flex items-end gap-2">
+        <span className="text-5xl font-extrabold leading-none">{streak}</span>
+        <span className="pb-1 text-sm text-muted">{streak === 1 ? "day" : "days"} in a row</span>
+      </div>
+      <div className="mt-4 grid grid-cols-7 gap-1.5 text-center">
+        {days.map((k) => {
+          const done = hasEntry(journal[k]);
+          return (
+            <div key={k} className="space-y-1">
+              <div
+                className={cn(
+                  "mx-auto grid size-9 place-items-center rounded-full text-xs font-bold",
+                  done ? "bg-brand text-on-brand" : "bg-panel text-muted",
+                  k === todayKey && !done && "ring-2 ring-inset ring-brand",
+                )}
+                title={done ? "Written" : "No entry"}
+              >
+                {done ? <Check className="size-4" strokeWidth={3} /> : fromKey(k).getDate()}
+              </div>
+              <div className="text-[10px] font-semibold text-muted">
+                {fromKey(k).toLocaleDateString("en-US", { weekday: "narrow" })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-sm text-muted">
+        {wroteToday ? "You've written today. See you tomorrow!" : streak ? "Write today to keep your streak going." : "Write a few lines today to start a streak."}
+      </p>
+      {!wroteToday && (
+        <Link href="/journal" className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-brand text-sm font-semibold text-on-brand hover:bg-brand-strong">
+          <PenLine className="size-4" /> Write today&apos;s entry
+        </Link>
+      )}
+    </Card>
+  );
+}
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cn("relative h-6 w-11 shrink-0 rounded-full transition-colors", checked ? "bg-brand" : "bg-line")}
+    >
+      <span
+        className={cn(
+          "absolute top-0.5 size-5 rounded-full bg-surface shadow transition-transform",
+          checked ? "translate-x-[22px]" : "translate-x-0.5",
+        )}
+      />
+    </button>
+  );
+}
+
+/** Browser notification settings (saved on this device). */
+function BrowserReminders() {
+  const settings = useReminderSettings();
+  const [permission, setPermission] = useState<NotifyPermission>(() => notificationPermission());
+  const [tested, setTested] = useState(false);
+
+  async function enable(patch: Partial<typeof settings>) {
+    let p = permission;
+    if ((patch.journal || patch.tasks) && p === "default") {
+      p = await askNotificationPermission();
+      setPermission(p);
+    }
+    saveReminders(patch);
+  }
+
+  const blocked = permission === "denied";
+  const unsupported = permission === "unsupported";
+
+  return (
+    <Card title="Browser notifications" icon={BellRing}>
+      <p className="mb-4 text-sm text-muted">Pop-up reminders on this device while Vellumic is open in a tab.</p>
+
+      {unsupported ? (
+        <p className="rounded-2xl bg-panel p-3 text-sm">This browser doesn&apos;t support notifications.</p>
+      ) : (
+        <div className="space-y-4">
+          <div className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Daily journal nudge</p>
+              <p className="text-xs text-muted">Only if you haven&apos;t written yet that day.</p>
+            </div>
+            <Switch checked={settings.journal} label="Daily journal nudge" onChange={(v) => enable({ journal: v })} />
+          </div>
+          {settings.journal && (
+            <div className="flex items-center gap-2 pl-0.5">
+              <span className="text-xs font-semibold text-muted">At</span>
+              <div className="w-36">
+                <TimePicker value={settings.journalTime} onChange={(v) => v && saveReminders({ journalTime: v })} step={30} />
+              </div>
+            </div>
+          )}
+
+          <div className="flex items-start gap-3 border-t border-line pt-4">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold">Before timed tasks</p>
+              <p className="text-xs text-muted">A heads-up before tasks that have a start time.</p>
+            </div>
+            <Switch checked={settings.tasks} label="Before timed tasks" onChange={(v) => enable({ tasks: v })} />
+          </div>
+          {settings.tasks && (
+            <div className="flex flex-wrap items-center gap-1.5 pl-0.5">
+              {[5, 10, 15, 30].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  aria-pressed={settings.taskLead === m}
+                  onClick={() => saveReminders({ taskLead: m })}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-semibold",
+                    settings.taskLead === m ? "border-transparent bg-brand text-on-brand" : "border-line text-muted hover:text-ink",
+                  )}
+                >
+                  {m} min
+                </button>
+              ))}
+            </div>
+          )}
+
+          {blocked && (
+            <p className="rounded-2xl bg-[color-mix(in_oklab,var(--ev-health)_12%,transparent)] p-3 text-xs font-medium text-[var(--ev-health)]">
+              Notifications are blocked for this site. Allow them in your browser&apos;s site settings, then reload.
+            </p>
+          )}
+
+          {permission === "granted" && (settings.journal || settings.tasks) && (
+            <button
+              type="button"
+              onClick={() => setTested(showNotification("Vellumic reminders are on 🔔", "This is how your reminders will look.", "vellumic-test"))}
+              className="text-xs font-semibold underline-offset-2 hover:underline"
+            >
+              {tested ? "Test sent ✓" : "Send a test notification"}
+            </button>
+          )}
+        </div>
+      )}
+    </Card>
   );
 }

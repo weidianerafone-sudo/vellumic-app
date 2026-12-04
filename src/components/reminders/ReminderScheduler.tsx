@@ -1,0 +1,79 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import { useVellumicData } from "@/lib/data-store";
+import { hasEntry } from "@/lib/stats";
+import { showNotification, useReminderSettings } from "@/lib/reminders";
+import { toMin } from "@/lib/time";
+
+/**
+ * Runs in the background on every app page and shows browser notifications:
+ * - the daily journal nudge (only if today's journal is still empty),
+ * - "starting soon" for tasks with a start time.
+ * Renders nothing. Works while Vellumic is open in a tab.
+ */
+export function ReminderScheduler() {
+  const store = useVellumicData();
+  const settings = useReminderSettings();
+  const latest = useRef(store);
+  useEffect(() => {
+    latest.current = store;
+  }, [store]);
+
+  useEffect(() => {
+    if (!settings.journal && !settings.tasks) return;
+
+    const check = () => {
+      const s = latest.current;
+      if (!s) return;
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const today = s.todayKey;
+      const sent = readSent(today);
+
+      if (settings.journal && !sent.has("journal") && nowMin >= toMin(settings.journalTime) && !hasEntry(s.journal[today])) {
+        if (showNotification("Time to write ✍️", "A few lines about today keeps your streak going.", "vellumic-journal")) {
+          sent.add("journal");
+        }
+      }
+
+      if (settings.tasks) {
+        for (const e of s.events) {
+          if (e.kind !== "tasks" || e.done || e.date !== today || !e.time || sent.has(e.id)) continue;
+          const minsUntil = toMin(e.time) - nowMin;
+          if (minsUntil >= 0 && minsUntil <= settings.taskLead) {
+            const when = minsUntil === 0 ? "now" : `in ${minsUntil} min`;
+            if (showNotification(e.title, `Starts ${when} (${e.time}).`, `vellumic-task-${e.id}`)) sent.add(e.id);
+          }
+        }
+      }
+      writeSent(today, sent);
+    };
+
+    check();
+    const id = setInterval(check, 30_000);
+    return () => clearInterval(id);
+  }, [settings]);
+
+  return null;
+}
+
+// Remember what was already shown today, so nothing is sent twice.
+const SENT_KEY = "vellumic-reminders-sent";
+
+function readSent(today: string): Set<string> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SENT_KEY) ?? "{}") as { day?: string; ids?: string[] };
+    return new Set(raw.day === today ? raw.ids : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function writeSent(today: string, ids: Set<string>) {
+  try {
+    localStorage.setItem(SENT_KEY, JSON.stringify({ day: today, ids: [...ids] }));
+  } catch {
+    // ignore
+  }
+}
