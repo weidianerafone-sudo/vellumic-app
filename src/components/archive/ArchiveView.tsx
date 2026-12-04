@@ -158,7 +158,7 @@ function AskPanel({
   return (
     <section className="rounded-3xl border border-line bg-surface p-5 shadow-[0_1px_3px_rgb(16_24_40/0.05)] md:p-6">
       <div className="mb-4 flex items-center gap-3">
-        <span className="grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#6d64ff] to-brand text-white">
+        <span className="grid size-10 place-items-center rounded-xl bg-brand text-on-brand">
           <Sparkles className="size-5" />
         </span>
         <div>
@@ -180,7 +180,7 @@ function AskPanel({
           type="submit"
           disabled={!question.trim() || loading}
           aria-label="Ask"
-          className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-brand text-white transition-colors hover:bg-brand-strong disabled:opacity-40"
+          className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-full bg-brand text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-40"
         >
           {loading ? <LoaderCircle className="size-4 animate-spin" /> : <ArrowUp className="size-4" />}
         </button>
@@ -226,7 +226,7 @@ function AskPanel({
                           style={{
                             backgroundColor: item.category
                               ? categoryColor(item.category as CategoryId)
-                              : "var(--brand)",
+                              : "var(--ev-work)",
                           }}
                         >
                           <Icon className="size-4" />
@@ -363,7 +363,7 @@ function GenerateButton({ onClick, label }: { onClick: () => void; label: string
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong"
+      className="inline-flex h-10 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong"
     >
       <Sparkles className="size-4" />
       {label}
@@ -478,7 +478,7 @@ function NewItemForm({
           <button
             type="submit"
             disabled={!title.trim()}
-            className="h-9 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-strong disabled:opacity-50"
+            className="h-9 rounded-full bg-brand px-5 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-50"
           >
             Save
           </button>
@@ -534,7 +534,7 @@ function Gallery({
           type="button"
           onClick={() => setAdding((a) => !a)}
           aria-expanded={adding}
-          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-strong"
+          className="inline-flex h-9 items-center gap-1.5 rounded-full bg-brand px-4 text-xs font-semibold text-on-brand transition-colors hover:bg-brand-strong"
         >
           <Plus className="size-4" />
           New item

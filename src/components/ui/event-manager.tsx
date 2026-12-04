@@ -1,0 +1,1308 @@
+"use client";
+
+/**
+ * Event manager calendar (month / week / day / list), adapted from the
+ * shadcn "event-manager" component for Vellumic:
+ * - events are Vellumic items (tasks, daily logs, moments, projects, findings)
+ *   saved through the callbacks (Supabase in the app),
+ * - week/day views draw events by their real start and end time,
+ * - colours follow the Vellumic category colours and the black/white theme.
+ */
+import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
+import {
+  Calendar as CalendarIcon,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Filter,
+  Grid3x3,
+  List,
+  PanelLeft,
+  Plus,
+  Search,
+  Tag,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  addDays,
+  addMonths,
+  fromKey,
+  isSameMonth,
+  monthGrid,
+  toKey,
+  WEEKDAYS_SHORT,
+  type DateKey,
+} from "@/lib/dates";
+import {
+  CATEGORIES,
+  MOODS,
+  SCHEDULES,
+  TAGS,
+  categoryColor,
+  type CalEvent,
+  type CategoryId,
+  type EventKind,
+  type JournalEntry,
+  type ScheduleId,
+} from "@/lib/mock-data";
+import type { EventPatch, NewEvent } from "@/lib/data-store";
+import { KIND_ICON } from "@/components/dashboard/EventPill";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+export type Event = CalEvent;
+export type CalendarView = "month" | "week" | "day" | "list";
+
+export interface EventManagerProps {
+  /** Items to show (already filtered by type/category). */
+  events: CalEvent[];
+  todayKey: DateKey;
+  /** The date the calendar is looking at (controlled). */
+  date: Date;
+  onDateChange: (d: Date) => void;
+  /** Journal entries, to show a mood dot on each day. Pass null to hide. */
+  journal?: Record<DateKey, JournalEntry> | null;
+  onEventCreate: (date: DateKey, e: NewEvent) => void;
+  onEventUpdate: (id: string, patch: EventPatch) => void;
+  onEventDelete: (id: string) => void;
+  /** Open the day sheet (journal, log, tasks) for a date. */
+  onOpenDay?: (key: DateKey) => void;
+  /** Shown on tablets/phones to open the calendar side panel. */
+  onOpenSidebar?: () => void;
+  /** Type and category filters, shared with the side panel. */
+  types: Set<ScheduleId>;
+  onToggleType: (id: ScheduleId) => void;
+  categories: Set<CategoryId>;
+  onToggleCategory: (id: CategoryId) => void;
+  onClearFilters: () => void;
+  defaultView?: CalendarView;
+  className?: string;
+}
+
+// ------------------------------------------------------------------ helpers
+
+const HOUR_PX = 52;
+const pad = (n: number) => String(n).padStart(2, "0");
+const toMin = (t?: string) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : 0);
+const fromMin = (m: number) => `${pad(Math.floor(m / 60) % 24)}:${pad(m % 60)}`;
+const isArchive = (k: EventKind) => k === "moments" || k === "projects" || k === "findings";
+
+const TYPE_LABEL: Record<EventKind, string> = {
+  tasks: "Task",
+  log: "Daily log",
+  moments: "Moment",
+  projects: "Project",
+  findings: "Finding",
+};
+const EVENT_TYPES = SCHEDULES.filter((s) => s.id !== "journal");
+
+/** Start and end in minutes after midnight (end defaults to +1h, or +30m for logs). */
+function span(e: CalEvent): [number, number] {
+  const start = toMin(e.time);
+  let end = e.endTime ? toMin(e.endTime) : start + (e.kind === "log" ? 30 : 60);
+  if (end <= start) end = start + 30;
+  return [start, Math.min(end, 24 * 60)];
+}
+
+function durationLabel(e: CalEvent) {
+  if (!e.time) return "All day";
+  const [s, en] = span(e);
+  const mins = en - s;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return `${e.time} – ${fromMin(en)} · ${h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`}`;
+}
+
+/** Side-by-side columns for overlapping timed events in one day. */
+function layoutDay(events: CalEvent[]) {
+  const sorted = [...events].sort((a, b) => span(a)[0] - span(b)[0] || span(b)[1] - span(a)[1]);
+  const out: { e: CalEvent; lane: number; lanes: number }[] = [];
+  let cluster: { e: CalEvent; lane: number }[] = [];
+  let laneEnds: number[] = [];
+  let clusterEnd = -1;
+  const flush = () => {
+    out.push(...cluster.map((c) => ({ ...c, lanes: laneEnds.length })));
+    cluster = [];
+    laneEnds = [];
+  };
+  for (const e of sorted) {
+    const [s, en] = span(e);
+    if (s >= clusterEnd && cluster.length) flush();
+    let lane = laneEnds.findIndex((end) => end <= s);
+    if (lane < 0) {
+      lane = laneEnds.length;
+      laneEnds.push(en);
+    } else laneEnds[lane] = en;
+    cluster.push({ e, lane });
+    clusterEnd = Math.max(clusterEnd, en);
+  }
+  flush();
+  return out;
+}
+
+function startOfWeek(d: Date) {
+  return addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -d.getDay());
+}
+
+function readDraggedId(ev: DragEvent) {
+  return ev.dataTransfer.getData("text/vellumic-event") || ev.dataTransfer.getData("text/plain");
+}
+
+// ------------------------------------------------------------------ main
+
+type Draft = {
+  id?: string;
+  title: string;
+  kind: EventKind;
+  date: DateKey;
+  time: string;
+  endTime: string;
+  category: CategoryId;
+  notes: string;
+  tags: string[];
+  done: boolean;
+};
+
+export function EventManager(p: EventManagerProps) {
+  const [view, setView] = useState<CalendarView>(() =>
+    typeof window !== "undefined" && window.innerWidth < 640 ? "list" : (p.defaultView ?? "month"),
+  );
+  const [query, setQuery] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [hover, setHover] = useState<{ e: CalEvent; rect: DOMRect } | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return p.events.filter((e) => {
+      if (tags.length && !e.tags?.some((t) => tags.includes(t))) return false;
+      if (!q) return true;
+      return (
+        e.title.toLowerCase().includes(q) ||
+        e.notes?.toLowerCase().includes(q) ||
+        e.tags?.some((t) => t.toLowerCase().includes(q)) ||
+        TYPE_LABEL[e.kind].toLowerCase().includes(q)
+      );
+    });
+  }, [p.events, query, tags]);
+
+  const byDay = useMemo(() => {
+    const map = new Map<DateKey, CalEvent[]>();
+    for (const e of [...filtered].sort((a, b) => (a.time ?? "").localeCompare(b.time ?? ""))) {
+      map.set(e.date, [...(map.get(e.date) ?? []), e]);
+    }
+    return map;
+  }, [filtered]);
+
+  const typeOff = EVENT_TYPES.length - EVENT_TYPES.filter((t) => p.types.has(t.id)).length;
+  const catOff = CATEGORIES.length - p.categories.size;
+  const hasFilters = typeOff > 0 || catOff > 0 || tags.length > 0 || !!query;
+
+  // ---- navigation ----
+  function navigate(dir: -1 | 1) {
+    if (view === "month" || view === "list") p.onDateChange(addMonths(p.date, dir));
+    else p.onDateChange(addDays(p.date, view === "week" ? 7 * dir : dir));
+  }
+
+  const title =
+    view === "day"
+      ? p.date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })
+      : view === "week"
+        ? weekTitle(p.date)
+        : p.date.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+
+  // ---- create / edit ----
+  function openCreate(date: DateKey, time?: string) {
+    setFormError(null);
+    setDraft({
+      title: "",
+      kind: "tasks",
+      date,
+      time: time ?? "",
+      endTime: time ? fromMin(Math.min(toMin(time) + 60, 23 * 60 + 59)) : "",
+      category: "work",
+      notes: "",
+      tags: [],
+      done: false,
+    });
+  }
+
+  function openEdit(e: CalEvent) {
+    setHover(null);
+    setFormError(null);
+    setDraft({
+      id: e.id,
+      title: e.title,
+      kind: e.kind,
+      date: e.date,
+      time: e.time ?? "",
+      endTime: e.endTime ?? "",
+      category: e.category,
+      notes: e.notes ?? "",
+      tags: e.tags ?? [],
+      done: !!e.done,
+    });
+  }
+
+  function save() {
+    if (!draft) return;
+    const t = draft.title.trim();
+    if (!t) return setFormError("Please give it a title.");
+    if (!draft.date) return setFormError("Please pick a date.");
+    const timed = !isArchive(draft.kind) && !!draft.time;
+    if (timed && draft.endTime && draft.endTime <= draft.time) return setFormError("End time must be after start time.");
+    const fields = {
+      title: t,
+      kind: draft.kind,
+      category: draft.category,
+      time: timed ? draft.time : undefined,
+      endTime: timed && draft.endTime ? draft.endTime : undefined,
+      notes: draft.notes.trim() || undefined,
+      tags: draft.tags,
+      ...(draft.kind === "tasks" ? { done: draft.done } : {}),
+    };
+    if (draft.id) p.onEventUpdate(draft.id, { ...fields, date: draft.date });
+    else p.onEventCreate(draft.date, fields);
+    setDraft(null);
+  }
+
+  // ---- drag & drop ----
+  function dragProps(e: CalEvent) {
+    return {
+      draggable: !e.id.startsWith("temp-"),
+      onDragStart: (ev: DragEvent) => {
+        setHover(null);
+        ev.dataTransfer.setData("text/vellumic-event", e.id);
+        ev.dataTransfer.effectAllowed = "move";
+      },
+      onDragEnd: () => setDragOverKey(null),
+    };
+  }
+
+  function dropOnDay(key: DateKey) {
+    return {
+      onDragOver: (ev: DragEvent) => {
+        ev.preventDefault();
+        setDragOverKey(key);
+      },
+      onDragLeave: () => setDragOverKey((k) => (k === key ? null : k)),
+      onDrop: (ev: DragEvent) => {
+        ev.preventDefault();
+        setDragOverKey(null);
+        const id = readDraggedId(ev);
+        const e = p.events.find((x) => x.id === id);
+        if (e && e.date !== key) p.onEventUpdate(id, { date: key });
+      },
+    };
+  }
+
+  /** Drop in the hour grid: snap to 30 minutes and keep the duration. */
+  function dropOnTime(key: DateKey) {
+    return {
+      onDragOver: (ev: DragEvent) => {
+        ev.preventDefault();
+        setDragOverKey(`${key}-t`);
+      },
+      onDragLeave: () => setDragOverKey(null),
+      onDrop: (ev: DragEvent) => {
+        ev.preventDefault();
+        setDragOverKey(null);
+        const id = readDraggedId(ev);
+        const e = p.events.find((x) => x.id === id);
+        if (!e) return;
+        if (isArchive(e.kind)) return p.onEventUpdate(id, { date: key });
+        const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+        const minutes = Math.max(0, Math.min(23 * 60 + 30, Math.round(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30));
+        const [s, en] = e.time ? span(e) : [0, 60];
+        const start = fromMin(minutes);
+        const end = fromMin(Math.min(minutes + (en - s), 23 * 60 + 59));
+        p.onEventUpdate(id, { date: key, time: start, endTime: end });
+      },
+    };
+  }
+
+  const showHover = (e: CalEvent) => (ev: React.MouseEvent) =>
+    setHover({ e, rect: (ev.currentTarget as HTMLElement).getBoundingClientRect() });
+
+  const shared = { byDay, dragProps, openEdit, showHover, hideHover: () => setHover(null), dragOverKey };
+
+  return (
+    <div className={cn("flex min-h-0 flex-col", p.className)}>
+      {/* ---------------- toolbar ---------------- */}
+      <div className="space-y-3 border-b border-line px-4 py-4 md:px-6 lg:px-8">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          {p.onOpenSidebar && (
+            <Button variant="outline" size="icon" onClick={p.onOpenSidebar} aria-label="Open calendar panel" className="lg:hidden">
+              <PanelLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <h1 className="min-w-0 text-[22px] font-extrabold tracking-tight md:text-[28px]">{view === "list" ? `${title} · List` : title}</h1>
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label="Previous" className="h-9 w-9">
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => p.onDateChange(fromKey(p.todayKey))}>
+              Today
+            </Button>
+            <Button variant="outline" size="icon" onClick={() => navigate(1)} aria-label="Next" className="h-9 w-9">
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            {/* Phones: dropdown */}
+            <div className="sm:hidden">
+              <Select value={view} onValueChange={(v) => setView(v as CalendarView)}>
+                <SelectTrigger className="h-9 w-[118px]" aria-label="View">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {VIEWS.map(({ id, label, icon: Icon }) => (
+                    <SelectItem key={id} value={id}>
+                      <span className="flex items-center gap-2">
+                        <Icon className="h-4 w-4" /> {label}
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {/* Larger screens: segmented buttons */}
+            <div className="hidden items-center gap-0.5 rounded-full border border-line bg-panel p-1 sm:flex" role="tablist">
+              {VIEWS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === id}
+                  onClick={() => setView(id)}
+                  className={cn(
+                    "flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors",
+                    view === id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink",
+                  )}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span className="hidden md:inline">{label}</span>
+                </button>
+              ))}
+            </div>
+            <Button onClick={() => openCreate(view === "day" ? toKey(p.date) : p.todayKey)} className="h-9">
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">New event</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Search + filters */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search events, notes or tags…"
+              aria-label="Search events"
+              className="h-9 rounded-full bg-panel pl-10"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted hover:bg-line hover:text-ink"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+          <div className="scrollbar-hide -mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            <FilterMenu label="Types" count={typeOff ? EVENT_TYPES.length - typeOff : 0}>
+              <DropdownMenuLabel>Show types</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {SCHEDULES.map((s) => (
+                <DropdownMenuCheckboxItem
+                  key={s.id}
+                  checked={p.types.has(s.id)}
+                  onCheckedChange={() => p.onToggleType(s.id)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {s.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </FilterMenu>
+            <FilterMenu label="Categories" count={catOff ? p.categories.size : 0}>
+              <DropdownMenuLabel>Show categories</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {CATEGORIES.map((c) => (
+                <DropdownMenuCheckboxItem
+                  key={c.id}
+                  checked={p.categories.has(c.id)}
+                  onCheckedChange={() => p.onToggleCategory(c.id)}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  <span className="flex items-center gap-2">
+                    <span className="size-2.5 rounded-full" style={{ backgroundColor: c.color }} />
+                    {c.label}
+                  </span>
+                </DropdownMenuCheckboxItem>
+              ))}
+            </FilterMenu>
+            <FilterMenu label="Tags" icon={Tag} count={tags.length}>
+              <DropdownMenuLabel>Only with tag</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {TAGS.map((t) => (
+                <DropdownMenuCheckboxItem
+                  key={t}
+                  checked={tags.includes(t)}
+                  onCheckedChange={(on) => setTags((prev) => (on ? [...prev, t] : prev.filter((x) => x !== t)))}
+                  onSelect={(e) => e.preventDefault()}
+                >
+                  {t}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </FilterMenu>
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-9 shrink-0"
+                onClick={() => {
+                  setQuery("");
+                  setTags([]);
+                  p.onClearFilters();
+                }}
+              >
+                <X className="h-4 w-4" /> Clear
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Active filter chips */}
+        {(tags.length > 0 || typeOff > 0 || catOff > 0) && (
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="text-muted">Showing:</span>
+            {typeOff > 0 &&
+              EVENT_TYPES.filter((t) => p.types.has(t.id)).map((t) => (
+                <Chip key={t.id} onRemove={() => p.onToggleType(t.id)}>
+                  {t.label}
+                </Chip>
+              ))}
+            {catOff > 0 &&
+              CATEGORIES.filter((c) => p.categories.has(c.id)).map((c) => (
+                <Chip key={c.id} onRemove={() => p.onToggleCategory(c.id)}>
+                  <span className="size-2 rounded-full" style={{ backgroundColor: c.color }} /> {c.label}
+                </Chip>
+              ))}
+            {tags.map((t) => (
+              <Chip key={t} onRemove={() => setTags((prev) => prev.filter((x) => x !== t))}>
+                #{t}
+              </Chip>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* ---------------- views ---------------- */}
+      <div className="flex min-h-0 flex-1 flex-col">
+        {view === "month" && (
+          <MonthView
+            {...shared}
+            month={p.date}
+            todayKey={p.todayKey}
+            journal={p.journal ?? null}
+            onOpenDay={p.onOpenDay}
+            onCreate={openCreate}
+            dropOnDay={dropOnDay}
+          />
+        )}
+        {(view === "week" || view === "day") && (
+          <TimeGridView
+            {...shared}
+            days={view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(p.date), i)) : [p.date]}
+            todayKey={p.todayKey}
+            journal={p.journal ?? null}
+            onOpenDay={p.onOpenDay}
+            onCreate={openCreate}
+            dropOnDay={dropOnDay}
+            dropOnTime={dropOnTime}
+            detailed={view === "day"}
+          />
+        )}
+        {view === "list" && (
+          <ListView
+            events={filtered.filter((e) => isSameMonth(fromKey(e.date), p.date))}
+            todayKey={p.todayKey}
+            onOpen={openEdit}
+            onToggleDone={(e) => p.onEventUpdate(e.id, { done: !e.done })}
+          />
+        )}
+      </div>
+
+      {hover && <HoverCard e={hover.e} rect={hover.rect} />}
+
+      {/* ---------------- create / edit dialog ---------------- */}
+      <Dialog open={!!draft} onOpenChange={(o) => !o && setDraft(null)}>
+        <DialogContent className="max-h-[90vh] max-w-md overflow-y-auto">
+          {draft && (
+            <EventForm
+              draft={draft}
+              setDraft={setDraft}
+              error={formError}
+              onSave={save}
+              onCancel={() => setDraft(null)}
+              onDelete={
+                draft.id
+                  ? () => {
+                      p.onEventDelete(draft.id!);
+                      setDraft(null);
+                    }
+                  : undefined
+              }
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+const VIEWS: { id: CalendarView; label: string; icon: typeof CalendarIcon }[] = [
+  { id: "month", label: "Month", icon: CalendarIcon },
+  { id: "week", label: "Week", icon: Grid3x3 },
+  { id: "day", label: "Day", icon: Clock },
+  { id: "list", label: "List", icon: List },
+];
+
+function weekTitle(d: Date) {
+  const s = startOfWeek(d);
+  const e = addDays(s, 6);
+  const sameMonth = s.getMonth() === e.getMonth();
+  const left = s.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const right = e.toLocaleDateString("en-US", sameMonth ? { day: "numeric" } : { month: "short", day: "numeric" });
+  return `${left} – ${right}, ${e.getFullYear()}`;
+}
+
+function FilterMenu({
+  label,
+  count,
+  icon: Icon = Filter,
+  children,
+}: {
+  label: string;
+  count: number;
+  icon?: typeof Filter;
+  children: ReactNode;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="h-9 shrink-0 bg-transparent">
+          <Icon className="h-4 w-4" />
+          {label}
+          {count > 0 && (
+            <Badge variant="default" className="ml-0.5 h-5 px-1.5">
+              {count}
+            </Badge>
+          )}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function Chip({ children, onRemove }: { children: ReactNode; onRemove: () => void }) {
+  return (
+    <Badge variant="secondary" className="gap-1.5 py-1 font-medium">
+      {children}
+      <button type="button" onClick={onRemove} aria-label="Remove filter" className="text-muted hover:text-ink">
+        <X className="h-3 w-3" />
+      </button>
+    </Badge>
+  );
+}
+
+// ------------------------------------------------------------------ event chip
+
+type Shared = {
+  byDay: Map<DateKey, CalEvent[]>;
+  dragProps: (e: CalEvent) => object;
+  openEdit: (e: CalEvent) => void;
+  showHover: (e: CalEvent) => (ev: React.MouseEvent) => void;
+  hideHover: () => void;
+  dragOverKey: string | null;
+};
+
+function EventChip({ e, shared, className }: { e: CalEvent; shared: Shared; className?: string }) {
+  const Icon = e.done ? Check : KIND_ICON[e.kind];
+  return (
+    <button
+      type="button"
+      {...shared.dragProps(e)}
+      onClick={(ev) => {
+        ev.stopPropagation();
+        shared.openEdit(e);
+      }}
+      onMouseEnter={shared.showHover(e)}
+      onMouseLeave={shared.hideHover}
+      className={cn(
+        "flex w-full cursor-pointer items-center gap-1 rounded-md px-1.5 py-[3px] text-left text-[11.5px] font-semibold leading-tight text-white shadow-[0_1px_2px_rgb(0_0_0/0.12)] transition-transform animate-in fade-in slide-in-from-top-1 hover:-translate-y-px hover:shadow-md active:cursor-grabbing",
+        e.done && "opacity-60",
+        className,
+      )}
+      style={{ backgroundColor: categoryColor(e.category) }}
+    >
+      {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
+      {e.time && <span className="shrink-0 font-medium opacity-80">{e.time}</span>}
+      <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
+    </button>
+  );
+}
+
+/** Details card that follows the hovered event (fixed, so cells never clip it). */
+function HoverCard({ e, rect }: { e: CalEvent; rect: DOMRect }) {
+  const width = 272;
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+  const below = rect.bottom + 8 + 180 < window.innerHeight;
+  const top = below ? rect.bottom + 6 : undefined;
+  const bottom = below ? undefined : window.innerHeight - rect.top + 6;
+  const cat = CATEGORIES.find((c) => c.id === e.category)!;
+  const Icon = KIND_ICON[e.kind] ?? Check;
+  return (
+    <div className="pointer-events-none fixed z-50 animate-in fade-in zoom-in-95 duration-150" style={{ left, top, bottom, width }}>
+      <Card className="space-y-2.5 p-3.5 shadow-[0_20px_50px_-15px_rgb(0_0_0/0.4)]">
+        <div className="flex items-start gap-2">
+          <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-md text-white" style={{ backgroundColor: cat.color }}>
+            <Icon className="size-3.5" />
+          </span>
+          <div className="min-w-0">
+            <p className={cn("text-sm font-bold leading-snug", e.done && "line-through opacity-70")}>{e.title}</p>
+            <p className="text-[11px] text-muted">
+              {TYPE_LABEL[e.kind]} · {cat.label}
+              {e.kind === "tasks" ? (e.done ? " · Done" : " · Open") : ""}
+            </p>
+          </div>
+        </div>
+        <p className="flex items-center gap-1.5 text-xs text-muted">
+          <Clock className="size-3.5" />
+          {fromKey(e.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} · {durationLabel(e)}
+        </p>
+        {e.notes && <p className="line-clamp-3 text-xs leading-relaxed">{e.notes}</p>}
+        {!!e.tags?.length && (
+          <div className="flex flex-wrap gap-1">
+            {e.tags.map((t) => (
+              <Badge key={t} variant="outline" className="h-5 px-2 text-[10px]">
+                {t}
+              </Badge>
+            ))}
+          </div>
+        )}
+        <p className="text-[10px] text-faint">Click to edit · drag to move</p>
+      </Card>
+    </div>
+  );
+}
+
+function MoodDot({ entry }: { entry?: JournalEntry }) {
+  if (!entry || (!entry.mood && !entry.excerpt)) return null;
+  const mood = entry.mood ? MOODS[entry.mood - 1] : undefined;
+  return (
+    <span
+      title={`Journal written${mood ? ` · ${mood.label}` : ""}`}
+      className="size-1.5 rounded-full"
+      style={{ backgroundColor: mood?.color ?? "var(--muted)" }}
+    />
+  );
+}
+
+// ------------------------------------------------------------------ month
+
+function MonthView({
+  month,
+  todayKey,
+  journal,
+  onOpenDay,
+  onCreate,
+  dropOnDay,
+  ...shared
+}: Shared & {
+  month: Date;
+  todayKey: DateKey;
+  journal: Record<DateKey, JournalEntry> | null;
+  onOpenDay?: (k: DateKey) => void;
+  onCreate: (k: DateKey) => void;
+  dropOnDay: (k: DateKey) => object;
+}) {
+  const days = monthGrid(month);
+  const rows = days.length / 7;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="grid grid-cols-7 border-b border-line bg-panel/60">
+        {WEEKDAYS_SHORT.map((d) => (
+          <div key={d} className="px-2 py-2 text-center text-[11px] font-bold uppercase tracking-wider text-muted">
+            <span className="hidden sm:inline">{d}</span>
+            <span className="sm:hidden">{d[0]}</span>
+          </div>
+        ))}
+      </div>
+      <div className="grid min-h-0 flex-1 grid-cols-7" style={{ gridTemplateRows: `repeat(${rows}, minmax(5.5rem, 1fr))` }}>
+        {days.map((day, i) => {
+          const key = toKey(day);
+          const items = shared.byDay.get(key) ?? [];
+          const inMonth = isSameMonth(day, month);
+          const isToday = key === todayKey;
+          const max = 3;
+          return (
+            <div
+              key={key}
+              {...dropOnDay(key)}
+              onClick={() => onOpenDay?.(key)}
+              className={cn(
+                "group relative flex min-h-0 cursor-pointer flex-col gap-1 overflow-hidden border-b border-line p-1.5 transition-colors sm:p-2",
+                i % 7 !== 6 && "border-r",
+                !inMonth && "bg-panel/50",
+                shared.dragOverKey === key ? "bg-brand-soft ring-2 ring-inset ring-brand/30" : "hover:bg-panel",
+              )}
+            >
+              <div className="flex items-center justify-between">
+                <span
+                  className={cn(
+                    "grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold sm:text-[13px]",
+                    !inMonth && "text-faint",
+                    isToday && "bg-brand text-on-brand",
+                  )}
+                >
+                  {day.getDate()}
+                </span>
+                <span className="flex items-center gap-1">
+                  {journal && <MoodDot entry={journal[key]} />}
+                  <button
+                    type="button"
+                    aria-label={`New event on ${day.toDateString()}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onCreate(key);
+                    }}
+                    className="grid size-5 place-items-center rounded-full text-muted opacity-0 transition-opacity hover:bg-line hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+                  >
+                    <Plus className="size-3.5" />
+                  </button>
+                </span>
+              </div>
+              <div className="flex min-h-0 flex-col gap-1">
+                {items.slice(0, max).map((e) => (
+                  <EventChip key={e.id} e={e} shared={shared} />
+                ))}
+                {items.length > max && (
+                  <span className="px-1 text-[11px] font-semibold text-muted group-hover:text-ink">+{items.length - max} more</span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ week / day
+
+function TimeGridView({
+  days,
+  todayKey,
+  journal,
+  onOpenDay,
+  onCreate,
+  dropOnDay,
+  dropOnTime,
+  detailed,
+  ...shared
+}: Shared & {
+  days: Date[];
+  todayKey: DateKey;
+  journal: Record<DateKey, JournalEntry> | null;
+  onOpenDay?: (k: DateKey) => void;
+  onCreate: (k: DateKey, time?: string) => void;
+  dropOnDay: (k: DateKey) => object;
+  dropOnTime: (k: DateKey) => object;
+  detailed: boolean;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const [nowMin, setNowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+
+  useEffect(() => {
+    // Start scrolled to 7:00.
+    scroller.current?.scrollTo({ top: HOUR_PX * 7 - 8 });
+    const id = setInterval(() => setNowMin(new Date().getHours() * 60 + new Date().getMinutes()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  const keys = days.map(toKey);
+  const cols = { gridTemplateColumns: `3.5rem repeat(${days.length}, minmax(0, 1fr))` };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Day headers */}
+      <div className="grid border-b border-line bg-panel/60" style={cols}>
+        <div />
+        {days.map((d, i) => {
+          const isToday = keys[i] === todayKey;
+          return (
+            <button
+              key={keys[i]}
+              type="button"
+              onClick={() => onOpenDay?.(keys[i])}
+              className="flex flex-col items-center gap-0.5 border-l border-line py-2 hover:bg-panel"
+            >
+              <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                {d.toLocaleDateString("en-US", { weekday: "short" })}
+              </span>
+              <span className="flex items-center gap-1">
+                <span
+                  className={cn(
+                    "grid size-7 place-items-center rounded-full text-sm font-bold",
+                    isToday && "bg-brand text-on-brand",
+                  )}
+                >
+                  {d.getDate()}
+                </span>
+                {journal && <MoodDot entry={journal[keys[i]]} />}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* All-day row: items without a time (archive items, untimed tasks) */}
+      <div className="grid border-b border-line" style={cols}>
+        <div className="flex items-start justify-end px-2 py-2 text-[10px] font-semibold uppercase text-muted">All day</div>
+        {keys.map((k) => {
+          const items = (shared.byDay.get(k) ?? []).filter((e) => !e.time);
+          return (
+            <div
+              key={k}
+              {...dropOnDay(k)}
+              className={cn(
+                "flex min-h-10 flex-col gap-1 border-l border-line p-1",
+                shared.dragOverKey === k && "bg-brand-soft",
+              )}
+            >
+              {items.map((e) => (
+                <EventChip key={e.id} e={e} shared={shared} />
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Hour grid */}
+      <div ref={scroller} className="scroll-slim min-h-0 flex-1 overflow-y-auto">
+        <div className="relative grid" style={{ ...cols, height: HOUR_PX * 24 }}>
+          {/* hour labels */}
+          <div className="relative">
+            {Array.from({ length: 24 }, (_, h) => (
+              <span
+                key={h}
+                className="absolute right-2 -translate-y-1/2 text-[10px] font-medium text-muted"
+                style={{ top: h * HOUR_PX }}
+              >
+                {h === 0 ? "" : `${pad(h)}:00`}
+              </span>
+            ))}
+          </div>
+
+          {keys.map((k) => {
+            const timed = (shared.byDay.get(k) ?? []).filter((e) => e.time);
+            const laid = layoutDay(timed);
+            const isToday = k === todayKey;
+            return (
+              <div
+                key={k}
+                {...dropOnTime(k)}
+                onDoubleClick={(ev) => {
+                  const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+                  const m = Math.floor(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30;
+                  onCreate(k, fromMin(Math.min(m, 23 * 60)));
+                }}
+                className={cn(
+                  "relative border-l border-line",
+                  shared.dragOverKey === `${k}-t` && "bg-brand-soft/60",
+                  isToday && "bg-panel/40",
+                )}
+                title="Double-click to add an event"
+              >
+                {Array.from({ length: 24 }, (_, h) => (
+                  <div key={h} className="absolute inset-x-0 border-t border-line/70" style={{ top: h * HOUR_PX }} />
+                ))}
+                {isToday && (
+                  <div className="pointer-events-none absolute inset-x-0 z-20 flex items-center" style={{ top: (nowMin / 60) * HOUR_PX }}>
+                    <span className="-ml-1 size-2 rounded-full bg-[var(--ev-health)]" />
+                    <span className="h-px flex-1 bg-[var(--ev-health)]" />
+                  </div>
+                )}
+                {laid.map(({ e, lane, lanes }) => {
+                  const [s, en] = span(e);
+                  const Icon = e.done ? Check : KIND_ICON[e.kind];
+                  const short = en - s < 45;
+                  return (
+                    <button
+                      key={e.id}
+                      type="button"
+                      {...shared.dragProps(e)}
+                      onClick={(ev) => {
+                        ev.stopPropagation();
+                        shared.openEdit(e);
+                      }}
+                      onDoubleClick={(ev) => ev.stopPropagation()}
+                      onMouseEnter={shared.showHover(e)}
+                      onMouseLeave={shared.hideHover}
+                      className={cn(
+                        "absolute z-10 overflow-hidden rounded-lg border border-white/20 px-2 text-left text-white shadow-sm transition-shadow animate-in fade-in hover:z-30 hover:shadow-lg",
+                        short ? "py-0.5" : "py-1.5",
+                        e.done && "opacity-60",
+                      )}
+                      style={{
+                        top: (s / 60) * HOUR_PX + 1,
+                        height: Math.max(((en - s) / 60) * HOUR_PX - 2, 20),
+                        left: `calc(${(lane / lanes) * 100}% + 2px)`,
+                        width: `calc(${100 / lanes}% - 4px)`,
+                        backgroundColor: categoryColor(e.category),
+                      }}
+                    >
+                      <span className={cn("flex items-center gap-1 font-semibold leading-tight", detailed ? "text-sm" : "text-[11.5px]")}>
+                        {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
+                        <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
+                      </span>
+                      {!short && (
+                        <span className="block truncate text-[10.5px] opacity-85">
+                          {e.time} – {fromMin(en)}
+                        </span>
+                      )}
+                      {detailed && !short && e.notes && (
+                        <span className="mt-1 line-clamp-2 block text-xs opacity-90">{e.notes}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ list
+
+function ListView({
+  events,
+  todayKey,
+  onOpen,
+  onToggleDone,
+}: {
+  events: CalEvent[];
+  todayKey: DateKey;
+  onOpen: (e: CalEvent) => void;
+  onToggleDone: (e: CalEvent) => void;
+}) {
+  const groups = useMemo(() => {
+    const sorted = [...events].sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+    const map = new Map<DateKey, CalEvent[]>();
+    for (const e of sorted) map.set(e.date, [...(map.get(e.date) ?? []), e]);
+    return [...map.entries()];
+  }, [events]);
+
+  if (!groups.length) {
+    return <div className="grid flex-1 place-items-center p-10 text-sm text-muted">No events this month.</div>;
+  }
+
+  return (
+    <div className="scroll-slim min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 md:px-6 lg:px-8">
+      {groups.map(([key, items]) => {
+        const d = fromKey(key);
+        const isToday = key === todayKey;
+        const past = key < todayKey;
+        return (
+          <section key={key} className={cn(past && "opacity-70")}>
+            <h3 className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted">
+              {isToday && <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-on-brand">Today</span>}
+              {d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" })}
+            </h3>
+            <div className="space-y-2">
+              {items.map((e) => {
+                const Icon = KIND_ICON[e.kind];
+                return (
+                  <div
+                    key={e.id}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => onOpen(e)}
+                    onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onOpen(e)}
+                    className="group flex cursor-pointer items-start gap-3 rounded-2xl border border-line bg-surface p-3 transition-all animate-in fade-in slide-in-from-bottom-1 hover:border-faint hover:shadow-md sm:p-4"
+                  >
+                    {e.kind === "tasks" ? (
+                      <button
+                        type="button"
+                        role="checkbox"
+                        aria-checked={!!e.done}
+                        aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                        onClick={(ev) => {
+                          ev.stopPropagation();
+                          onToggleDone(e);
+                        }}
+                        className={cn(
+                          "mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                          e.done ? "border-transparent text-white" : "border-faint hover:border-muted",
+                        )}
+                        style={e.done ? { backgroundColor: categoryColor(e.category) } : undefined}
+                      >
+                        {e.done && <Check className="size-3" strokeWidth={3.5} />}
+                      </button>
+                    ) : (
+                      <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-md text-white" style={{ backgroundColor: categoryColor(e.category) }}>
+                        {Icon && <Icon className="size-3" />}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <p className={cn("text-sm font-semibold sm:text-[15px]", e.done && "text-muted line-through")}>{e.title}</p>
+                        <Badge variant="secondary" className="shrink-0 text-[11px]">
+                          {TYPE_LABEL[e.kind]}
+                        </Badge>
+                      </div>
+                      {e.notes && <p className="mt-1 line-clamp-2 text-xs text-muted sm:text-sm">{e.notes}</p>}
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted">
+                        <span className="flex items-center gap-1">
+                          <Clock className="size-3" /> {durationLabel(e)}
+                        </span>
+                        <span className="flex items-center gap-1">
+                          <span className="size-2 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
+                          {CATEGORIES.find((c) => c.id === e.category)?.label}
+                        </span>
+                        {e.tags?.map((t) => (
+                          <Badge key={t} variant="outline" className="h-5 px-2 text-[10px]">
+                            {t}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ form
+
+function EventForm({
+  draft,
+  setDraft,
+  error,
+  onSave,
+  onCancel,
+  onDelete,
+}: {
+  draft: Draft;
+  setDraft: (fn: (d: Draft | null) => Draft | null) => void;
+  error: string | null;
+  onSave: () => void;
+  onCancel: () => void;
+  onDelete?: () => void;
+}) {
+  const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
+  const archive = isArchive(draft.kind);
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave();
+      }}
+      className="space-y-4"
+    >
+      <DialogHeader>
+        <DialogTitle>{draft.id ? "Edit event" : "New event"}</DialogTitle>
+        <DialogDescription>{draft.id ? "Change the details, then save." : "Add something to your calendar."}</DialogDescription>
+      </DialogHeader>
+
+      <div className="space-y-2">
+        <Label htmlFor="ev-title">Title</Label>
+        <Input
+          id="ev-title"
+          autoFocus
+          maxLength={300}
+          value={draft.title}
+          onChange={(e) => set("title", e.target.value)}
+          placeholder="What's happening?"
+        />
+      </div>
+
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-2">
+          <Label htmlFor="ev-type">Type</Label>
+          <Select value={draft.kind} onValueChange={(v) => set("kind", v as EventKind)}>
+            <SelectTrigger id="ev-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {EVENT_TYPES.map((t) => {
+                const Icon = KIND_ICON[t.id as EventKind] ?? Check;
+                return (
+                  <SelectItem key={t.id} value={t.id}>
+                    <span className="flex items-center gap-2">
+                      <Icon className="h-4 w-4" /> {TYPE_LABEL[t.id as EventKind]}
+                    </span>
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label htmlFor="ev-cat">Category</Label>
+          <Select value={draft.category} onValueChange={(v) => set("category", v as CategoryId)}>
+            <SelectTrigger id="ev-cat">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  <span className="flex items-center gap-2">
+                    <span className="size-3 rounded" style={{ backgroundColor: c.color }} /> {c.label}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      <div className={cn("grid gap-3", archive ? "grid-cols-1" : "grid-cols-3")}>
+        <div className="space-y-2">
+          <Label htmlFor="ev-date">Date</Label>
+          <Input id="ev-date" type="date" required value={draft.date} onChange={(e) => set("date", e.target.value)} />
+        </div>
+        {!archive && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="ev-start">Start</Label>
+              <Input id="ev-start" type="time" value={draft.time} onChange={(e) => set("time", e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="ev-end">End</Label>
+              <Input
+                id="ev-end"
+                type="time"
+                value={draft.endTime}
+                disabled={!draft.time}
+                onChange={(e) => set("endTime", e.target.value)}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {!archive && !draft.time && <p className="-mt-2 text-xs text-muted">No start time = all-day item.</p>}
+
+      <div className="space-y-2">
+        <Label htmlFor="ev-notes">Description</Label>
+        <Textarea
+          id="ev-notes"
+          rows={3}
+          maxLength={10000}
+          value={draft.notes}
+          onChange={(e) => set("notes", e.target.value)}
+          placeholder="Notes, links, details…"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>Tags</Label>
+        <div className="flex flex-wrap gap-1.5">
+          {TAGS.map((t) => {
+            const on = draft.tags.includes(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={on}
+                onClick={() => set("tags", on ? draft.tags.filter((x) => x !== t) : [...draft.tags, t])}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-xs font-semibold transition-all hover:scale-105",
+                  on ? "border-transparent bg-brand text-on-brand" : "border-line text-muted hover:text-ink",
+                )}
+              >
+                {t}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {draft.kind === "tasks" && (
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+          <input
+            type="checkbox"
+            checked={draft.done}
+            onChange={(e) => set("done", e.target.checked)}
+            className="size-4 accent-[var(--brand)]"
+          />
+          Done
+        </label>
+      )}
+
+      {error && (
+        <p role="alert" className="text-sm font-medium text-[var(--ev-health)]">
+          {error}
+        </p>
+      )}
+
+      <DialogFooter className="pt-1">
+        {onDelete && (
+          <Button type="button" variant="destructive" onClick={onDelete} className="sm:mr-auto">
+            Delete
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit">{draft.id ? "Save" : "Create"}</Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+export default EventManager;

@@ -31,10 +31,13 @@ import {
 import { createClient } from "./supabase/client";
 import {
   ARCHIVE_TYPE,
+  archiveColumns,
   archiveToEvent,
   isArchiveKind,
   journalRowsToMap,
+  logColumns,
   logToEvent,
+  taskColumns,
   taskToEvent,
 } from "./db-mappers";
 import { useTodayKey } from "./use-today";
@@ -46,8 +49,13 @@ export type NewEvent = {
   kind: EventKind;
   category: CategoryId;
   time?: string;
+  endTime?: string;
+  notes?: string;
+  tags?: string[];
   done?: boolean;
 };
+
+export type EventPatch = Partial<Omit<CalEvent, "id">>;
 
 export type VellumicStore = {
   todayKey: DateKey;
@@ -56,6 +64,8 @@ export type VellumicStore = {
   journal: Record<DateKey, JournalEntry>;
   addEvent: (date: DateKey, e: NewEvent) => Promise<void>;
   moveEvent: (id: string, date: DateKey) => Promise<void>;
+  /** Change any fields of an item (title, date, times, notes, tags, category, type…). */
+  updateEvent: (id: string, patch: EventPatch) => Promise<void>;
   toggleDone: (id: string) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
   setMood: (date: DateKey, mood: Mood) => Promise<void>;
@@ -91,10 +101,11 @@ function tableFor(kind: EventKind) {
 
 /** Save one new item and return it as the database stored it. */
 async function insertEvent(date: DateKey, e: NewEvent): Promise<{ event: CalEvent | null; error: DbError }> {
+  const fields = { ...e, date };
   if (e.kind === "tasks") {
     const { data, error } = await sb()
       .from("tasks")
-      .insert({ title: e.title, date, time: e.time ?? null, category: e.category, done: e.done ?? false })
+      .insert({ ...taskColumns(fields), title: e.title, date, done: e.done ?? false })
       .select()
       .single();
     return { event: data && taskToEvent(data), error };
@@ -102,24 +113,25 @@ async function insertEvent(date: DateKey, e: NewEvent): Promise<{ event: CalEven
   if (e.kind === "log") {
     const { data, error } = await sb()
       .from("log_entries")
-      .insert({ content: e.title, date, time: e.time ?? null, category: e.category })
+      .insert({ ...logColumns(fields), content: e.title, date })
       .select()
       .single();
     return { event: data && logToEvent(data), error };
   }
   const { data, error } = await sb()
     .from("archive_items")
-    .insert({ type: ARCHIVE_TYPE[e.kind], title: e.title, date, category: e.category })
+    .insert({ ...archiveColumns(fields), type: ARCHIVE_TYPE[e.kind], title: e.title, date })
     .select()
     .single();
   return { event: data && archiveToEvent(data), error };
 }
 
-async function updateDate(kind: EventKind, id: string, date: DateKey) {
+/** Write changed fields of one item to its table. */
+async function updateRow(kind: EventKind, id: string, patch: EventPatch) {
   const table = tableFor(kind);
-  if (table === "tasks") return sb().from("tasks").update({ date }).eq("id", id);
-  if (table === "log_entries") return sb().from("log_entries").update({ date }).eq("id", id);
-  return sb().from("archive_items").update({ date }).eq("id", id);
+  if (table === "tasks") return sb().from("tasks").update(taskColumns(patch)).eq("id", id);
+  if (table === "log_entries") return sb().from("log_entries").update(logColumns(patch)).eq("id", id);
+  return sb().from("archive_items").update(archiveColumns(patch)).eq("id", id);
 }
 
 async function deleteRow(kind: EventKind, id: string) {
@@ -220,18 +232,48 @@ export function DataProvider({ children }: { children: ReactNode }) {
     [patchEvents, fail],
   );
 
-  const moveEvent = useCallback<VellumicStore["moveEvent"]>(
-    async (id, date) => {
+  const updateEvent = useCallback<VellumicStore["updateEvent"]>(
+    async (id, patch) => {
       const ev = findEvent(id);
-      if (!ev || ev.date === date || id.startsWith("temp-")) return;
-      patchEvents((list) => list.map((x) => (x.id === id ? { ...x, date } : x)));
-      const { error } = await updateDate(ev.kind, id, date);
+      if (!ev || id.startsWith("temp-")) return;
+      const next: CalEvent = { ...ev, ...patch, id };
+      // Archive items have no times.
+      if (isArchiveKind(next.kind)) {
+        delete next.time;
+        delete next.endTime;
+      }
+      patchEvents((list) => list.map((x) => (x.id === id ? next : x)));
+
+      // Changing the type moves the item to another table: add the new row, then remove the old one.
+      if (patch.kind && patch.kind !== ev.kind) {
+        const { id: _old, date, ...rest } = next;
+        void _old;
+        const { event, error } = await insertEvent(date, rest);
+        if (error || !event) {
+          patchEvents((list) => list.map((x) => (x.id === id ? ev : x)));
+          return fail("Could not change type", error);
+        }
+        await deleteRow(ev.kind, id);
+        patchEvents((list) => list.map((x) => (x.id === id ? event : x)));
+        return;
+      }
+
+      const { error } = await updateRow(ev.kind, id, patch);
       if (error) {
-        patchEvents((list) => list.map((x) => (x.id === id ? { ...x, date: ev.date } : x)));
-        fail("Could not move item", error);
+        patchEvents((list) => list.map((x) => (x.id === id ? ev : x)));
+        fail("Could not save changes", error);
       }
     },
     [findEvent, patchEvents, fail],
+  );
+
+  const moveEvent = useCallback<VellumicStore["moveEvent"]>(
+    async (id, date) => {
+      const ev = findEvent(id);
+      if (!ev || ev.date === date) return;
+      await updateEvent(id, { date });
+    },
+    [findEvent, updateEvent],
   );
 
   const toggleDone = useCallback<VellumicStore["toggleDone"]>(
@@ -377,6 +419,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             ...data,
             addEvent,
             moveEvent,
+            updateEvent,
             toggleDone,
             deleteEvent,
             setMood,
@@ -386,7 +429,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
             deleteAllData,
           }
         : null,
-    [data, todayKey, addEvent, moveEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, deleteAllData],
+    [data, todayKey, addEvent, moveEvent, updateEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, deleteAllData],
   );
 
   return (

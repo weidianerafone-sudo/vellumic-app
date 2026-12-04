@@ -155,7 +155,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
                   >
                     <span
                       className="grid size-9 shrink-0 place-items-center rounded-xl text-white"
-                      style={{ backgroundColor: r.category ? categoryColor(r.category) : "var(--brand)" }}
+                      style={{ backgroundColor: r.category ? categoryColor(r.category) : "var(--ev-work)" }}
                     >
                       <Icon className="size-4" />
                     </span>

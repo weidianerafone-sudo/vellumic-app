@@ -75,7 +75,7 @@ export function MiniCalendar({
                 inMonth && !isToday && "text-ink/80 hover:bg-line/80",
                 isSelected && "bg-brand-soft text-brand ring-1 ring-brand/25",
                 isToday &&
-                  "bg-brand font-bold text-white shadow-[0_4px_10px_-2px_rgb(79_70_229/0.55)] ring-4 ring-brand/15",
+                  "bg-brand font-bold text-on-brand shadow-[0_4px_10px_-2px_rgb(0_0_0/0.55)] ring-4 ring-brand/15",
               )}
             >
               {day.getDate()}

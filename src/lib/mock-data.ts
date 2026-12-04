@@ -28,11 +28,20 @@ export type CalEvent = {
   id: string;
   title: string;
   date: DateKey;
+  /** Start time "HH:MM"; no time = all-day item. */
   time?: string;
+  /** End time "HH:MM" (tasks and logs). */
+  endTime?: string;
+  /** Description / notes. */
+  notes?: string;
+  tags?: string[];
   kind: EventKind;
   category: CategoryId;
   done?: boolean;
 };
+
+/** Tags offered in the event editor and filters. */
+export const TAGS = ["Important", "Urgent", "Meeting", "Deep work", "Errand", "Social"];
 
 export type JournalEntry = { mood?: Mood; excerpt?: string };
 
@@ -60,7 +69,7 @@ export const MOODS: { value: Mood; emoji: string; label: string; color: string }
   { value: 2, emoji: "😕", label: "Meh", color: "#f59e0b" },
   { value: 3, emoji: "😐", label: "Okay", color: "#a3a3a3" },
   { value: 4, emoji: "🙂", label: "Good", color: "#22c55e" },
-  { value: 5, emoji: "😄", label: "Great", color: "#4f46e5" },
+  { value: 5, emoji: "😄", label: "Great", color: "#15803d" },
 ];
 
 // [month offset from today, day of month, title, kind, category, time?]

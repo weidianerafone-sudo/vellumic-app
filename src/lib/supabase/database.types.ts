@@ -21,6 +21,7 @@ export type Database = {
     Tables: {
       archive_items: {
         Row: {
+          tags: string[];
           category: Category;
           created_at: string;
           date: string;
@@ -33,6 +34,7 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          tags?: string[];
           category?: Category;
           created_at?: string;
           date: string;
@@ -45,6 +47,7 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          tags?: string[];
           category?: Category;
           created_at?: string;
           date?: string;
@@ -90,6 +93,9 @@ export type Database = {
       };
       log_entries: {
         Row: {
+          end_time: string | null;
+          notes: string | null;
+          tags: string[];
           category: Category;
           content: string;
           created_at: string;
@@ -101,6 +107,9 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          end_time?: string | null;
+          notes?: string | null;
+          tags?: string[];
           category?: Category;
           content: string;
           created_at?: string;
@@ -112,6 +121,9 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          end_time?: string | null;
+          notes?: string | null;
+          tags?: string[];
           category?: Category;
           content?: string;
           created_at?: string;
@@ -134,6 +146,8 @@ export type Database = {
       };
       tasks: {
         Row: {
+          end_time: string | null;
+          tags: string[];
           category: Category;
           created_at: string;
           date: string;
@@ -146,6 +160,8 @@ export type Database = {
           user_id: string;
         };
         Insert: {
+          end_time?: string | null;
+          tags?: string[];
           category?: Category;
           created_at?: string;
           date: string;
@@ -158,6 +174,8 @@ export type Database = {
           user_id?: string;
         };
         Update: {
+          end_time?: string | null;
+          tags?: string[];
           category?: Category;
           created_at?: string;
           date?: string;

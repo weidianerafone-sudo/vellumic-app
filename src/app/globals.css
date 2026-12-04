@@ -1,24 +1,28 @@
 @import "tailwindcss";
+/* Enter/exit animations used by dialogs, menus and hover cards (animate-in, fade-in, …) */
+@import "tw-animate-css";
 
 /* ------------------------------------------------------------------
    Vellumic design tokens
    Change a colour here and it updates everywhere in the app.
+   The accent ("brand") is black in light mode and white in dark mode.
    ------------------------------------------------------------------ */
 :root {
-  --canvas: #eef0f6; /* page background behind the app */
+  --canvas: #f2f2f2; /* page background behind the app */
   --surface: #ffffff; /* main white areas (calendar grid, cards) */
-  --panel: #f7f8fa; /* secondary side panel */
-  --line: #eceef2; /* thin borders and grid lines */
-  --ink: #111827; /* main text */
-  --muted: #6b7280; /* secondary text */
-  --faint: #b6bcc8; /* disabled / out-of-month text */
+  --panel: #f7f7f7; /* secondary side panel */
+  --line: #ebebeb; /* thin borders and grid lines */
+  --ink: #0a0a0a; /* main text */
+  --muted: #6b6b6b; /* secondary text */
+  --faint: #b5b5b5; /* disabled / out-of-month text */
 
-  --brand: #4f46e5; /* Vellumic indigo */
-  --brand-strong: #4338ca;
-  --brand-soft: #eef0ff;
+  --brand: #000000; /* accent: buttons, today, selection */
+  --brand-strong: #262626; /* accent hover */
+  --brand-soft: #f0f0f0; /* subtle accent background */
+  --on-brand: #ffffff; /* text on top of the accent */
 
   /* Category colours used by event pills and dots */
-  --ev-work: #4f46e5;
+  --ev-work: #18181b;
   --ev-personal: #16a34a;
   --ev-study: #f59e0b;
   --ev-health: #f43f5e;
@@ -30,19 +34,20 @@
    (the default) and their computer is in dark mode.
    The theme choice is stored as <html data-theme="light|dark">. */
 :root[data-theme="dark"] {
-  --canvas: #090b11;
-  --surface: #11131b;
-  --panel: #0d0f16;
-  --line: #232634;
-  --ink: #eceef5;
-  --muted: #9aa1b2;
-  --faint: #4b5163;
+  --canvas: #000000;
+  --surface: #0a0a0a;
+  --panel: #111111;
+  --line: #222222;
+  --ink: #f5f5f5;
+  --muted: #a3a3a3;
+  --faint: #525252;
 
-  --brand: #7c74ff;
-  --brand-strong: #9a94ff;
-  --brand-soft: #1e1c3a;
+  --brand: #ffffff;
+  --brand-strong: #e5e5e5;
+  --brand-soft: #1f1f1f;
+  --on-brand: #000000;
 
-  --ev-work: #6366f1;
+  --ev-work: #71717a;
   --ev-personal: #16a34a;
   --ev-study: #d97706;
   --ev-health: #e11d48;
@@ -52,19 +57,20 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --canvas: #090b11;
-    --surface: #11131b;
-    --panel: #0d0f16;
-    --line: #232634;
-    --ink: #eceef5;
-    --muted: #9aa1b2;
-    --faint: #4b5163;
+    --canvas: #000000;
+    --surface: #0a0a0a;
+    --panel: #111111;
+    --line: #222222;
+    --ink: #f5f5f5;
+    --muted: #a3a3a3;
+    --faint: #525252;
 
-    --brand: #7c74ff;
-    --brand-strong: #9a94ff;
-    --brand-soft: #1e1c3a;
+    --brand: #ffffff;
+    --brand-strong: #e5e5e5;
+    --brand-soft: #1f1f1f;
+    --on-brand: #000000;
 
-    --ev-work: #6366f1;
+    --ev-work: #71717a;
     --ev-personal: #16a34a;
     --ev-study: #d97706;
     --ev-health: #e11d48;
@@ -85,7 +91,37 @@
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-soft: var(--brand-soft);
+  --color-on-brand: var(--on-brand);
+
+  /* shadcn/ui names, mapped onto the Vellumic tokens above */
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--brand);
+  --color-primary-foreground: var(--on-brand);
+  --color-secondary: var(--brand-soft);
+  --color-secondary-foreground: var(--ink);
+  --color-accent: var(--panel);
+  --color-accent-foreground: var(--ink);
+  --color-muted-foreground: var(--muted);
+  --color-destructive: var(--ev-health);
+  --color-destructive-foreground: #ffffff;
+  --color-input: var(--line);
+  --color-ring: var(--brand);
+
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  /* Default border colour (Tailwind 4 otherwise uses currentColor) */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
 }
 
 body {
@@ -97,4 +133,12 @@ body {
 .scroll-slim {
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
+}
+
+/* Hide scrollbars on horizontally scrolling chip rows */
+.scrollbar-hide {
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
 }

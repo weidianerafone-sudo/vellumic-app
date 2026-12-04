@@ -58,7 +58,7 @@ export function Logo({ className }: { className?: string }) {
       href="/"
       aria-label="Vellumic home"
       className={cn(
-        "grid size-10 place-items-center rounded-xl bg-gradient-to-br from-[#6d64ff] to-brand text-lg font-extrabold text-white shadow-[0_6px_16px_-4px_rgb(79_70_229/0.6)]",
+        "grid size-10 place-items-center rounded-xl bg-brand text-lg font-extrabold text-on-brand shadow-[0_6px_16px_-4px_rgb(0_0_0/0.6)]",
         className,
       )}
     >

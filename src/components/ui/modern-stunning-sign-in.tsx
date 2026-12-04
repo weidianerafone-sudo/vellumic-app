@@ -108,15 +108,15 @@ const SignIn1 = () => {
     <div className="relative flex min-h-dvh w-full flex-col items-center justify-center overflow-hidden bg-canvas px-4 py-10">
       {/* Soft indigo glows behind the card */}
       <div aria-hidden className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-32 -top-32 size-[28rem] rounded-full bg-brand/25 blur-[110px]" />
-        <div className="absolute -bottom-40 -right-24 size-[30rem] rounded-full bg-[#8b5cf6]/20 blur-[120px]" />
-        <div className="absolute left-1/2 top-1/3 size-72 -translate-x-1/2 rounded-full bg-brand/10 blur-[90px]" />
+        <div className="absolute -left-32 -top-32 size-[28rem] rounded-full bg-ink/10 blur-[110px]" />
+        <div className="absolute -bottom-40 -right-24 size-[30rem] rounded-full bg-ink/10 blur-[120px]" />
+        <div className="absolute left-1/2 top-1/3 size-72 -translate-x-1/2 rounded-full bg-ink/5 blur-[90px]" />
       </div>
 
       {/* Glass card */}
-      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-3xl border border-line bg-gradient-to-br from-surface/90 to-surface/60 p-8 shadow-[0_30px_80px_-30px_rgb(49_46_129/0.45)] backdrop-blur-xl">
+      <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-3xl border border-line bg-gradient-to-br from-surface/90 to-surface/60 p-8 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)] backdrop-blur-xl">
         {/* Logo */}
-        <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-gradient-to-br from-[#6d64ff] to-brand text-xl font-extrabold text-white shadow-[0_10px_24px_-8px_rgb(79_70_229/0.7)]">
+        <div className="mb-5 grid size-12 place-items-center rounded-2xl bg-brand text-xl font-extrabold text-on-brand shadow-[0_10px_24px_-8px_rgb(0_0_0/0.7)]">
           V
         </div>
 
@@ -197,7 +197,7 @@ const SignIn1 = () => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-[#6d64ff] to-brand px-5 py-3 text-sm font-semibold text-white shadow-[0_10px_24px_-10px_rgb(79_70_229/0.8)] transition hover:brightness-110 disabled:opacity-60"
+                  className="mb-3 flex w-full items-center justify-center gap-2 rounded-full bg-brand px-5 py-3 text-sm font-semibold text-on-brand shadow-[0_10px_24px_-10px_rgb(0_0_0/0.8)] transition hover:brightness-110 disabled:opacity-60"
                 >
                   {loading && <LoaderCircle className="size-4 animate-spin" />}
                   {isSignUp ? "Create account" : "Sign in"}

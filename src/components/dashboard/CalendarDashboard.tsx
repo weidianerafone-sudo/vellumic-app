@@ -2,32 +2,14 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, LoaderCircle, Sparkles, X } from "lucide-react";
-import {
-  addDays,
-  addMonths,
-  formatLongDay,
-  fromKey,
-  isSameMonth,
-  startOfMonth,
-  toKey,
-  type DateKey,
-} from "@/lib/dates";
-import {
-  CATEGORIES,
-  SCHEDULES,
-  type CalEvent,
-  type CategoryId,
-  type Mood,
-  type ScheduleId,
-} from "@/lib/mock-data";
+import { addDays, fromKey, isSameMonth, startOfMonth, toKey, type DateKey } from "@/lib/dates";
+import { CATEGORIES, SCHEDULES, type CategoryId, type Mood, type ScheduleId } from "@/lib/mock-data";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
-import { CalendarHeader } from "./CalendarHeader";
+import { EventManager } from "@/components/ui/event-manager";
 import { DayDetails } from "./DayDetails";
-import { MiniCalendar } from "./MiniCalendar";
-import { MonthGrid } from "./MonthGrid";
 import { SidePanel } from "./SidePanel";
 
-/** Waits until the shared data is ready, then shows the dashboard. */
+/** Waits until the shared data is ready, then shows the calendar. */
 export function CalendarApp() {
   const store = useVellumicData();
   if (!store) return <DashboardSkeleton />;
@@ -41,66 +23,39 @@ function toggleInSet<T>(set: Set<T>, value: T): Set<T> {
   return next;
 }
 
+const ALL_TYPES = () => new Set<ScheduleId>(SCHEDULES.map((s) => s.id));
+const ALL_CATEGORIES = () => new Set<CategoryId>(CATEGORIES.map((c) => c.id));
+
 function CalendarDashboard({ store }: { store: VellumicStore }) {
   // ---- data (saved in Supabase; see lib/data-store.tsx) ----
-  const { todayKey, events, journal, addEvent, moveEvent, toggleDone, deleteEvent, setMood } = store;
-  const today = fromKey(todayKey);
+  const { todayKey, events, journal, addEvent, updateEvent, toggleDone, deleteEvent, setMood } = store;
   const isEmpty = events.length === 0 && Object.keys(journal).length === 0;
 
   // ---- view state ----
-  const [month, setMonth] = useState(() => startOfMonth(today));
-  const [miniMonth, setMiniMonth] = useState(() => startOfMonth(today));
-  const [selectedKey, setSelectedKey] = useState<DateKey>(todayKey);
+  const [date, setDate] = useState(() => fromKey(todayKey));
+  const [miniMonth, setMiniMonth] = useState(() => startOfMonth(fromKey(todayKey)));
   const [panelKey, setPanelKey] = useState<DateKey | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [schedules, setSchedules] = useState<Set<ScheduleId>>(
-    () => new Set(SCHEDULES.map((s) => s.id)),
-  );
-  const [categories, setCategories] = useState<Set<CategoryId>>(
-    () => new Set(CATEGORIES.map((c) => c.id)),
-  );
+  const [types, setTypes] = useState<Set<ScheduleId>>(ALL_TYPES);
+  const [categories, setCategories] = useState<Set<CategoryId>>(ALL_CATEGORIES);
 
-  const goToMonth = (m: Date) => {
-    setMonth(startOfMonth(m));
-    setMiniMonth(startOfMonth(m));
+  const changeDate = (d: Date) => {
+    setDate(d);
+    if (!isSameMonth(d, miniMonth)) setMiniMonth(startOfMonth(d));
   };
 
-  const selectDay = (d: Date) => {
-    setSelectedKey(toKey(d));
-    if (!isSameMonth(d, month)) goToMonth(d);
-    setDrawerOpen(false);
-  };
-
-  // ---- filtering ----
-  const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return events.filter(
-      (e) =>
-        schedules.has(e.kind) &&
-        categories.has(e.category) &&
-        (!q || e.title.toLowerCase().includes(q)),
-    );
-  }, [events, schedules, categories, query]);
-
-  const eventsByDay = useMemo(() => {
-    const map = new Map<DateKey, CalEvent[]>();
-    const sorted = [...visible].sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"));
-    for (const e of sorted) {
-      const list = map.get(e.date) ?? [];
-      list.push(e);
-      map.set(e.date, list);
-    }
-    return map;
-  }, [visible]);
-
-  const showJournal = schedules.has("journal");
+  // ---- filtering by type & category (search and tags live in the event manager) ----
+  const visible = useMemo(
+    () => events.filter((e) => types.has(e.kind) && categories.has(e.category)),
+    [events, types, categories],
+  );
+  const showJournal = types.has("journal");
 
   const markedKeys = useMemo(() => {
-    const keys = new Set(eventsByDay.keys());
+    const keys = new Set(visible.map((e) => e.date));
     if (showJournal) for (const k of Object.keys(journal)) keys.add(k);
     return keys;
-  }, [eventsByDay, journal, showJournal]);
+  }, [visible, journal, showJournal]);
 
   const categoryCounts = useMemo(() => {
     const counts = Object.fromEntries(CATEGORIES.map((c) => [c.id, 0])) as Record<CategoryId, number>;
@@ -108,42 +63,30 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
     return counts;
   }, [events]);
 
-  // ---- actions ----
   const nowTime = () => {
     const d = new Date();
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   };
-
-  const detailsFor = (key: DateKey) => (
-    <DayDetails
-      events={events
-        .filter((e) => e.date === key)
-        .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"))}
-      journal={journal[key]}
-      onToggleDone={toggleDone}
-      onDelete={deleteEvent}
-      onAddTask={(title, category) => addEvent(key, { title, category, kind: "tasks" })}
-      onAddLog={(title) => addEvent(key, { title, category: "work", kind: "log", time: nowTime() })}
-      onSetMood={(mood: Mood) => setMood(key, mood)}
-    />
-  );
 
   const sidePanel = (
     <SidePanel
       miniMonth={miniMonth}
       onMiniMonthChange={setMiniMonth}
       todayKey={todayKey}
-      selectedKey={selectedKey}
+      selectedKey={toKey(date)}
       markedKeys={markedKeys}
-      onSelectDay={selectDay}
-      schedules={schedules}
-      onToggleSchedule={(id) => setSchedules((s) => toggleInSet(s, id))}
+      onSelectDay={(d) => {
+        changeDate(d);
+        setDrawerOpen(false);
+      }}
+      schedules={types}
+      onToggleSchedule={(id) => setTypes((s) => toggleInSet(s, id))}
       categories={categories}
       onToggleCategory={(id) => setCategories((s) => toggleInSet(s, id))}
       categoryCounts={categoryCounts}
       onAdd={() => {
         setDrawerOpen(false);
-        setPanelKey(selectedKey);
+        setPanelKey(toKey(date));
       }}
     />
   );
@@ -161,70 +104,37 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
       </Overlay>
 
       <section className="flex min-w-0 flex-1 flex-col bg-surface">
-        <CalendarHeader
-          month={month}
-          isCurrentMonth={isSameMonth(month, today)}
-          onPrev={() => goToMonth(addMonths(month, -1))}
-          onNext={() => goToMonth(addMonths(month, 1))}
-          onToday={() => {
-            goToMonth(today);
-            setSelectedKey(todayKey);
-          }}
-          onOpenSidebar={() => setDrawerOpen(true)}
-          query={query}
-          onQueryChange={setQuery}
-        />
-
         {isEmpty && <WelcomeBanner onLoadSample={store.loadSampleData} />}
-
-        {/* Month grid on tablet and desktop */}
-        <div className="hidden min-h-0 flex-1 flex-col md:flex">
-          <MonthGrid
-            month={month}
-            todayKey={todayKey}
-            selectedKey={selectedKey}
-            eventsByDay={eventsByDay}
-            allEvents={events}
-            journal={showJournal ? journal : null}
-            onOpenDay={(key) => {
-              setSelectedKey(key);
-              setPanelKey(key);
-            }}
-            onMoveEvent={moveEvent}
-          />
-        </div>
-
-        {/* Phones: compact month + the selected day's agenda */}
-        <div className="scroll-slim flex-1 overflow-y-auto px-4 pb-8 pt-4 md:hidden">
-          <div className="rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_3px_rgb(16_24_40/0.05)]">
-            <MiniCalendar
-              month={month}
-              onMonthChange={goToMonth}
-              todayKey={todayKey}
-              selectedKey={selectedKey}
-              markedKeys={markedKeys}
-              onSelect={selectDay}
-            />
-          </div>
-          <h2 className="mb-3 mt-6 text-lg font-extrabold tracking-tight">
-            {formatLongDay(fromKey(selectedKey))}
-          </h2>
-          {detailsFor(selectedKey)}
-        </div>
+        <EventManager
+          className="flex-1"
+          events={visible}
+          todayKey={todayKey}
+          date={date}
+          onDateChange={changeDate}
+          journal={showJournal ? journal : null}
+          onEventCreate={(day, e) => void addEvent(day, e)}
+          onEventUpdate={(id, patch) => void updateEvent(id, patch)}
+          onEventDelete={(id) => void deleteEvent(id)}
+          onOpenDay={(key) => setPanelKey(key)}
+          onOpenSidebar={() => setDrawerOpen(true)}
+          types={types}
+          onToggleType={(id) => setTypes((s) => toggleInSet(s, id))}
+          categories={categories}
+          onToggleCategory={(id) => setCategories((s) => toggleInSet(s, id))}
+          onClearFilters={() => {
+            setTypes(ALL_TYPES());
+            setCategories(ALL_CATEGORIES());
+          }}
+        />
       </section>
 
-      {/* Day detail panel */}
-      <Overlay
-        open={panelKey !== null}
-        onClose={() => setPanelKey(null)}
-        side="right"
-        label="Day details"
-      >
+      {/* Day sheet: journal mood, tasks, daily log, archive for one day */}
+      <Overlay open={panelKey !== null} onClose={() => setPanelKey(null)} side="right" label="Day details">
         {panelKey && (
           <div className="flex h-full flex-col">
             <div className="flex items-center gap-2 border-b border-line px-5 py-4">
               <div className="flex-1">
-                <p className="text-xs font-semibold uppercase tracking-wider text-brand">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted">
                   {panelKey === todayKey ? "Today" : fromKey(panelKey).toLocaleDateString("en-US", { weekday: "long" })}
                 </p>
                 <h2 className="text-lg font-extrabold tracking-tight">
@@ -242,7 +152,7 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
                   onClick={() => {
                     const d = addDays(fromKey(panelKey), delta);
                     setPanelKey(toKey(d));
-                    selectDay(d);
+                    changeDate(d);
                   }}
                   className="grid size-9 place-items-center rounded-full border border-line hover:bg-panel"
                 >
@@ -258,7 +168,19 @@ function CalendarDashboard({ store }: { store: VellumicStore }) {
                 <X className="size-4" />
               </button>
             </div>
-            <div className="scroll-slim flex-1 overflow-y-auto p-5">{detailsFor(panelKey)}</div>
+            <div className="scroll-slim flex-1 overflow-y-auto p-5">
+              <DayDetails
+                events={events
+                  .filter((e) => e.date === panelKey)
+                  .sort((a, b) => (a.time ?? "99").localeCompare(b.time ?? "99"))}
+                journal={journal[panelKey]}
+                onToggleDone={toggleDone}
+                onDelete={deleteEvent}
+                onAddTask={(title, category) => addEvent(panelKey, { title, category, kind: "tasks" })}
+                onAddLog={(title) => addEvent(panelKey, { title, category: "work", kind: "log", time: nowTime() })}
+                onSetMood={(mood: Mood) => setMood(panelKey, mood)}
+              />
+            </div>
           </div>
         )}
       </Overlay>
@@ -294,13 +216,13 @@ function Overlay({
     >
       <div
         onClick={onClose}
-        className={`absolute inset-0 bg-[rgb(17_24_39/0.25)] backdrop-blur-[2px] transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200 ${open ? "opacity-100" : "opacity-0"}`}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className={`scroll-slim absolute inset-y-0 overflow-y-auto bg-surface shadow-[0_24px_60px_-12px_rgb(17_24_39/0.35)] transition-transform duration-300 ease-out ${
+        className={`scroll-slim absolute inset-y-0 overflow-y-auto bg-surface shadow-[0_24px_60px_-12px_rgb(0_0_0/0.35)] transition-transform duration-300 ease-out ${
           side === "left"
             ? `left-0 w-[300px] bg-panel ${open ? "translate-x-0" : "-translate-x-full"}`
             : `right-0 w-full sm:w-[420px] ${open ? "translate-x-0" : "translate-x-full"}`
@@ -316,12 +238,12 @@ function Overlay({
 function WelcomeBanner({ onLoadSample }: { onLoadSample: () => Promise<void> }) {
   const [loading, setLoading] = useState(false);
   return (
-    <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl border border-brand/20 bg-brand-soft p-4 sm:flex-row sm:items-center md:mx-6 lg:mx-8">
+    <div className="mx-4 mt-4 flex flex-col gap-3 rounded-2xl border border-line bg-brand-soft p-4 sm:flex-row sm:items-center md:mx-6 lg:mx-8">
       <Sparkles className="hidden size-5 shrink-0 text-brand sm:block" />
       <p className="flex-1 text-sm">
         <span className="font-bold">Welcome to Vellumic!</span>{" "}
         <span className="text-muted">
-          Click any day to add a task or log what you worked on. Or load some sample data to explore.
+          Click &ldquo;New event&rdquo; or the + on any day to add something. Or load some sample data to explore.
         </span>
       </p>
       <button
@@ -332,7 +254,7 @@ function WelcomeBanner({ onLoadSample }: { onLoadSample: () => Promise<void> }) 
           await onLoadSample();
           setLoading(false);
         }}
-        className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-semibold text-white transition-colors hover:bg-brand-strong disabled:opacity-60"
+        className="inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-full bg-brand px-4 text-sm font-semibold text-on-brand transition-colors hover:bg-brand-strong disabled:opacity-60"
       >
         {loading && <LoaderCircle className="size-4 animate-spin" />}
         Load sample data

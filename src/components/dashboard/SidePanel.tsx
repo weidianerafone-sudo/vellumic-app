@@ -71,7 +71,7 @@ export function SidePanel(p: Props) {
                     className={cn(
                       "grid size-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors",
                       on
-                        ? "border-brand bg-brand text-white"
+                        ? "border-brand bg-brand text-on-brand"
                         : "border-faint bg-surface group-hover:border-muted",
                     )}
                   >
