@@ -144,6 +144,54 @@ export type Database = {
           },
         ];
       };
+      summaries: {
+        Row: {
+          created_at: string;
+          end_date: string;
+          headline: string;
+          highlights: string[];
+          id: string;
+          item_count: number;
+          mood_trend: string | null;
+          next_focus: string | null;
+          period: string;
+          start_date: string;
+          summary: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          end_date: string;
+          headline: string;
+          highlights?: string[];
+          id?: string;
+          item_count?: number;
+          mood_trend?: string | null;
+          next_focus?: string | null;
+          period: string;
+          start_date: string;
+          summary: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          end_date?: string;
+          headline?: string;
+          highlights?: string[];
+          id?: string;
+          item_count?: number;
+          mood_trend?: string | null;
+          next_focus?: string | null;
+          period?: string;
+          start_date?: string;
+          summary?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       tasks: {
         Row: {
           end_time: string | null;

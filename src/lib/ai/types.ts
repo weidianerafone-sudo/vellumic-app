@@ -30,6 +30,13 @@ export type AskResult = {
 export type SummaryPeriod = "week" | "month";
 
 export type SummaryResult = {
+  /** Set when the summary was saved to the database. */
+  id?: string;
+  period?: SummaryPeriod;
+  startDate?: string;
+  endDate?: string;
+  /** ISO timestamp of when it was generated. */
+  savedAt?: string;
   headline: string;
   summary: string;
   highlights: string[];

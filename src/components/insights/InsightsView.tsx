@@ -28,7 +28,8 @@ import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { CATEGORIES, MOODS, categoryColor, type CalEvent } from "@/lib/mock-data";
 import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
 import { PageSkeleton } from "@/components/shell/ui";
-import { SummaryPanel } from "@/components/archive/ArchiveView";
+import { SummaryPanel } from "@/components/ai/SummaryPanel";
+import { useAddToJournal } from "@/components/archive/ArchiveView";
 
 export function InsightsView() {
   const store = useVellumicData();
@@ -69,6 +70,7 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
   const now = periodStats(events, journal, days);
   const before = periodStats(events, journal, prevDays);
   const rangeEvents = useMemo(() => events.filter((e) => inRange.has(e.date)), [events, inRange]);
+  const addToJournal = useAddToJournal(store);
 
   return (
     <div className="scroll-slim h-full overflow-y-auto">
@@ -147,7 +149,7 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
           </ChartCard>
         </div>
 
-        <SummaryPanel todayKey={todayKey} />
+        <SummaryPanel todayKey={todayKey} onAddToJournal={addToJournal} />
       </div>
     </div>
   );

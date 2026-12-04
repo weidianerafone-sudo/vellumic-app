@@ -25,6 +25,8 @@ export function DatePicker({
   todayKey,
   portal = true,
   className,
+  trigger,
+  align = "start",
 }: {
   id?: string;
   value: DateKey;
@@ -32,6 +34,9 @@ export function DatePicker({
   todayKey: DateKey;
   portal?: boolean;
   className?: string;
+  /** Custom trigger content (e.g. a page title). Replaces the default input-style button. */
+  trigger?: React.ReactNode;
+  align?: "start" | "center" | "end";
 }) {
   const [open, setOpen] = useState(false);
   const [month, setMonth] = useState(() => startOfMonth(fromKey(value || todayKey)));
@@ -51,6 +56,11 @@ export function DatePicker({
       }}
     >
       <PopoverTrigger asChild>
+        {trigger ? (
+          <button id={id} type="button" className={className}>
+            {trigger}
+          </button>
+        ) : (
         <button
           id={id}
           type="button"
@@ -67,8 +77,9 @@ export function DatePicker({
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted" />
         </button>
+        )}
       </PopoverTrigger>
-      <PopoverContent portal={portal} className="w-[296px] p-3">
+      <PopoverContent portal={portal} align={align} className="w-[296px] p-3">
         <div className="mb-2 flex items-center justify-between">
           <span className="text-sm font-bold">{formatMonth(month)}</span>
           <div className="flex gap-1">

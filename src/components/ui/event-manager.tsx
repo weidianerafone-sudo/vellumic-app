@@ -14,6 +14,7 @@ import { endOf } from "@/lib/time";
 import {
   Calendar as CalendarIcon,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -369,7 +370,20 @@ export function EventManager(p: EventManagerProps) {
               <PanelLeft className="h-4 w-4" />
             </Button>
           )}
-          <h1 className="min-w-0 text-[22px] font-extrabold tracking-tight md:text-[28px]">{view === "list" ? `${title} · List` : title}</h1>
+          <DatePicker
+            value={toKey(p.date)}
+            onChange={(k) => p.onDateChange(fromKey(k))}
+            todayKey={p.todayKey}
+            className="group -mx-2 flex min-w-0 items-center gap-1.5 rounded-2xl px-2 py-1 text-left transition-colors hover:bg-panel"
+            trigger={
+              <>
+                <h1 className="min-w-0 truncate text-[22px] font-extrabold tracking-tight md:text-[28px]">
+                  {view === "list" ? `${title} · List` : title}
+                </h1>
+                <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180" />
+              </>
+            }
+          />
           <div className="flex items-center gap-1.5">
             <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label="Previous" className="h-9 w-9">
               <ChevronLeft className="h-4 w-4" />
@@ -549,7 +563,9 @@ export function EventManager(p: EventManagerProps) {
             dropOnDay={dropOnDay}
           />
         )}
+        {view === "day" && <DayStrip date={p.date} todayKey={p.todayKey} byDay={byDay} onPick={p.onDateChange} />}
         {(view === "week" || view === "day") && (
+          <div className={cn("flex min-h-0 flex-1", view === "day" && "lg:divide-x lg:divide-line")}>
           <TimeGridView
             {...shared}
             days={view === "week" ? Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(p.date), i)) : [p.date]}
@@ -562,6 +578,17 @@ export function EventManager(p: EventManagerProps) {
             dropOnTime={dropOnTime}
             detailed={view === "day"}
           />
+          {view === "day" && (
+            <DaySummary
+              dayKey={toKey(p.date)}
+              events={byDay.get(toKey(p.date)) ?? []}
+              journal={p.journal ?? null}
+              onOpen={openEdit}
+              onNew={() => openCreate(toKey(p.date))}
+              onToggleDone={(e) => p.onEventUpdate(e.id, { done: !e.done })}
+            />
+          )}
+          </div>
         )}
         {view === "list" && (
           <ListView
@@ -894,6 +921,12 @@ function TimeGridView({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const [nowMin, setNowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  // Ghost slot that follows the mouse in empty space: "click to add at 10:30".
+  const [ghost, setGhost] = useState<{ key: DateKey; min: number } | null>(null);
+  const slotAt = (ev: React.MouseEvent) => {
+    const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+    return Math.max(0, Math.min(23 * 60 + 30, Math.floor(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30));
+  };
 
   useEffect(() => {
     // Start scrolled to 7:00.
@@ -924,6 +957,7 @@ function TimeGridView({
                 aria-label={`Open ${d.toDateString()}`}
                 className={cn(
                   "group flex flex-col items-center gap-0.5 border-l border-line py-2 outline-none transition-colors duration-150 hover:bg-brand-soft focus-visible:bg-brand-soft",
+                  (d.getDay() === 0 || d.getDay() === 6) && "bg-panel/70",
                   isActive && "bg-brand-soft",
                 )}
               >
@@ -945,6 +979,7 @@ function TimeGridView({
                     </span>
                   )}
                 </span>
+                <DayLoad items={shared.byDay.get(keys[i]) ?? []} wide={detailed} />
               </button>
             );
           })}
@@ -984,6 +1019,14 @@ function TimeGridView({
               {h === 0 ? "" : `${pad(h)}:00`}
             </span>
           ))}
+          {keys.includes(todayKey) && (
+            <span
+              className="absolute right-1.5 z-20 -translate-y-1/2 rounded-full bg-[var(--ev-health)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white"
+              style={{ top: (nowMin / 60) * HOUR_PX }}
+            >
+              {fromMin(nowMin)}
+            </span>
+          )}
         </div>
 
         {keys.map((k) => {
@@ -994,18 +1037,27 @@ function TimeGridView({
             <div
               key={k}
               {...dropOnTime(k)}
-              onDoubleClick={(ev) => {
-                const rect = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-                const m = Math.floor(((ev.clientY - rect.top) / HOUR_PX) * 2) * 30;
-                onCreate(k, fromMin(Math.min(m, 23 * 60)));
+              onMouseMove={(ev) => {
+                const min = slotAt(ev);
+                if (!ghost || ghost.key !== k || ghost.min !== min) setGhost({ key: k, min });
               }}
+              onMouseLeave={() => setGhost(null)}
+              onClick={(ev) => onCreate(k, fromMin(slotAt(ev)))}
               className={cn(
-                "relative border-l border-line transition-colors duration-150 hover:bg-brand-soft/40",
-                isToday && "bg-panel/50",
+                "relative cursor-pointer border-l border-line",
+                (fromKey(k).getDay() === 0 || fromKey(k).getDay() === 6) && "bg-panel/40",
+                isToday && "bg-panel/60",
                 shared.dragOverKey === `${k}-t` && "bg-brand-soft/70",
               )}
-              title="Double-click to add an event"
             >
+              {ghost?.key === k && (
+                <div
+                  className="pointer-events-none absolute inset-x-1 z-[5] flex items-start rounded-xl border-2 border-dashed border-brand/40 bg-brand-soft/70 px-2 py-1 text-[11px] font-semibold text-ink/70"
+                  style={{ top: (ghost.min / 60) * HOUR_PX + 2, height: HOUR_PX / 2 + HOUR_PX / 2 - 4 }}
+                >
+                  + {fromMin(ghost.min)}
+                </div>
+              )}
               {Array.from({ length: 24 }, (_, h) => (
                 <div key={h} className="pointer-events-none absolute inset-x-0 border-t border-line" style={{ top: h * HOUR_PX }} />
               ))}
@@ -1029,7 +1081,10 @@ function TimeGridView({
                       ev.stopPropagation();
                       shared.openEdit(e);
                     }}
-                    onDoubleClick={(ev) => ev.stopPropagation()}
+                    onMouseMove={(ev) => {
+                      ev.stopPropagation();
+                      if (ghost) setGhost(null);
+                    }}
                     onMouseEnter={shared.showHover(e)}
                     onMouseLeave={shared.hideHover}
                     className={cn(
@@ -1078,6 +1133,242 @@ function TimeGridView({
         })}
       </div>
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ week/day extras
+
+const fmtDuration = (mins: number) => {
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`;
+};
+
+/** Minutes covered by timed items (overlaps counted once). */
+function bookedMinutes(items: CalEvent[]) {
+  const spans = items.filter((e) => e.time).map(span).sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  let end = -1;
+  for (const [s, e] of spans) {
+    if (s >= end) {
+      total += e - s;
+      end = e;
+    } else if (e > end) {
+      total += e - end;
+      end = e;
+    }
+  }
+  return total;
+}
+
+/** "3 · 2h 30m" under each day name in week/day view. */
+function DayLoad({ items, wide }: { items: CalEvent[]; wide: boolean }) {
+  if (!items.length) return <span className="mt-0.5 text-[10px] text-faint">Free</span>;
+  const mins = bookedMinutes(items);
+  return (
+    <span className="mt-0.5 text-[10px] font-semibold tabular-nums text-muted">
+      {items.length}
+      {wide ? (items.length === 1 ? " item" : " items") : ""}
+      {mins ? ` · ${fmtDuration(mins)}` : ""}
+    </span>
+  );
+}
+
+/** Day view: a strip of 15 days around the selected one. One click picks a day. */
+function DayStrip({
+  date,
+  todayKey,
+  byDay,
+  onPick,
+}: {
+  date: Date;
+  todayKey: DateKey;
+  byDay: Map<DateKey, CalEvent[]>;
+  onPick: (d: Date) => void;
+}) {
+  const selKey = toKey(date);
+  const days = Array.from({ length: 15 }, (_, i) => addDays(date, i - 7));
+  const arrow = "grid size-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink/80 hover:bg-panel";
+  return (
+    <div className="flex items-center gap-2 border-b border-line px-3 py-3 md:px-6">
+      <button type="button" aria-label="Previous week" onClick={() => onPick(addDays(date, -7))} className={arrow}>
+        <ChevronLeft className="size-4" />
+      </button>
+      <div className="scrollbar-hide flex flex-1 gap-1.5 overflow-x-auto">
+        {days.map((d) => {
+          const k = toKey(d);
+          const items = byDay.get(k) ?? [];
+          const sel = k === selKey;
+          const cats = [...new Set(items.map((e) => e.category))].slice(0, 3);
+          return (
+            <button
+              key={k}
+              type="button"
+              onClick={() => onPick(d)}
+              aria-pressed={sel}
+              aria-label={d.toDateString()}
+              className={cn(
+                "flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-2xl py-2 transition-colors",
+                sel ? "bg-brand text-on-brand shadow-md" : "hover:bg-panel",
+                k === todayKey && !sel && "ring-2 ring-inset ring-brand",
+              )}
+            >
+              <span className={cn("text-[10px] font-bold uppercase tracking-wider", sel ? "opacity-80" : "text-muted")}>
+                {d.toLocaleDateString("en-US", { weekday: "short" })}
+              </span>
+              <span className="text-base font-extrabold leading-none tabular-nums">{d.getDate()}</span>
+              <span className="flex h-1.5 gap-0.5">
+                {cats.map((c) => (
+                  <span key={c} className={cn("size-1.5 rounded-full", sel && "ring-1 ring-on-brand/60")} style={{ backgroundColor: categoryColor(c) }} />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <button type="button" aria-label="Next week" onClick={() => onPick(addDays(date, 7))} className={arrow}>
+        <ChevronRight className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** Day view side panel: progress, time booked, free time, mood and the agenda. */
+function DaySummary({
+  dayKey,
+  events,
+  journal,
+  onOpen,
+  onNew,
+  onToggleDone,
+}: {
+  dayKey: DateKey;
+  events: CalEvent[];
+  journal: Record<DateKey, JournalEntry> | null;
+  onOpen: (e: CalEvent) => void;
+  onNew: () => void;
+  onToggleDone: (e: CalEvent) => void;
+}) {
+  const tasks = events.filter((e) => e.kind === "tasks");
+  const done = tasks.filter((t) => t.done).length;
+  const pct = tasks.length ? done / tasks.length : 0;
+  const booked = bookedMinutes(events);
+
+  // Largest free block between 08:00 and 20:00.
+  const spans = events.filter((e) => e.time).map(span).sort((a, b) => a[0] - b[0]);
+  let cursor = 8 * 60;
+  let best: [number, number] = [0, 0];
+  for (const [s, e] of [...spans, [20 * 60, 20 * 60] as [number, number]]) {
+    const gapEnd = Math.min(s, 20 * 60);
+    if (gapEnd - cursor > best[1] - best[0]) best = [cursor, gapEnd];
+    cursor = Math.max(cursor, e);
+  }
+  const free = best[1] - best[0];
+  const mood = journal?.[dayKey]?.mood ? MOODS[journal[dayKey]!.mood! - 1] : undefined;
+  const agenda = [...events].sort((a, b) => (a.time ?? "00").localeCompare(b.time ?? "00"));
+
+  const R = 34;
+  const C = 2 * Math.PI * R;
+
+  return (
+    <aside className="scroll-slim hidden w-[320px] shrink-0 overflow-y-auto p-5 lg:block">
+      <p className="text-[11px] font-bold uppercase tracking-wider text-muted">Day overview</p>
+      <h3 className="mt-0.5 text-lg font-extrabold tracking-tight">
+        {fromKey(dayKey).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" })}
+      </h3>
+
+      <div className="mt-4 flex items-center gap-4 rounded-3xl border border-line p-4">
+        <svg viewBox="0 0 80 80" className="size-20 shrink-0 -rotate-90" aria-hidden>
+          <circle cx="40" cy="40" r={R} fill="none" stroke="var(--line)" strokeWidth="8" />
+          <circle
+            cx="40"
+            cy="40"
+            r={R}
+            fill="none"
+            stroke="var(--brand)"
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={C}
+            strokeDashoffset={C * (1 - pct)}
+            className="transition-[stroke-dashoffset] duration-500"
+          />
+        </svg>
+        <div>
+          <p className="text-2xl font-extrabold tabular-nums leading-none">
+            {done}
+            <span className="text-base text-muted">/{tasks.length}</span>
+          </p>
+          <p className="mt-1 text-xs text-muted">{tasks.length ? "tasks done" : "no tasks"}</p>
+        </div>
+      </div>
+
+      <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+        {[
+          ["Items", String(events.length)],
+          ["Booked", booked ? fmtDuration(booked) : "–"],
+          ["Mood", mood ? mood.emoji : "–"],
+        ].map(([label, value]) => (
+          <div key={label} className="rounded-2xl bg-panel px-2 py-3">
+            <div className="text-base font-extrabold tabular-nums">{value}</div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted">{label}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
+        <span className="text-muted">Longest free time </span>
+        <span className="font-semibold tabular-nums">
+          {free >= 30 ? `${fromMin(best[0])} – ${fromMin(best[1])} (${fmtDuration(free)})` : "none between 08:00 and 20:00"}
+        </span>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between">
+        <p className="text-sm font-bold">Agenda</p>
+        <button type="button" onClick={onNew} className="inline-flex items-center gap-1 text-xs font-semibold hover:underline">
+          <Plus className="size-3.5" /> Add
+        </button>
+      </div>
+      {agenda.length ? (
+        <ul className="mt-2 space-y-1.5">
+          {agenda.map((e) => (
+            <li key={e.id}>
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onOpen(e)}
+                onKeyDown={(ev) => (ev.key === "Enter" || ev.key === " ") && onOpen(e)}
+                className="flex cursor-pointer items-center gap-3 rounded-2xl border border-line px-3 py-2.5 transition-colors hover:border-brand"
+              >
+                {e.kind === "tasks" ? (
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={!!e.done}
+                    aria-label={e.done ? "Mark as not done" : "Mark as done"}
+                    onClick={(ev) => {
+                      ev.stopPropagation();
+                      onToggleDone(e);
+                    }}
+                    className={cn("grid size-5 shrink-0 place-items-center rounded-full border-2", e.done ? "border-transparent text-white" : "border-faint")}
+                    style={e.done ? { backgroundColor: categoryColor(e.category) } : undefined}
+                  >
+                    {e.done && <Check className="size-3" strokeWidth={3.5} />}
+                  </button>
+                ) : (
+                  <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
+                )}
+                <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", e.done && "text-muted line-through")}>{e.title}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-muted">{e.time ? `${e.time}–${endOf(e)}` : "All day"}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-2 rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">
+          Nothing planned. Click a time on the left to add something.
+        </p>
+      )}
+    </aside>
   );
 }
 

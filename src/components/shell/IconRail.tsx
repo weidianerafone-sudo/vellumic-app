@@ -65,7 +65,7 @@ export function Logo({ className, size = 40 }: { className?: string; size?: numb
       )}
       style={{ width: size, height: size }}
     >
-      <Image src="/vellumic-logo.png" alt="Vellumic" width={size} height={size} priority className="size-full object-cover" />
+      <Image src="/vellumic-mark.svg" unoptimized alt="Vellumic" width={size} height={size} priority className="size-full object-cover" />
     </Link>
   );
 }

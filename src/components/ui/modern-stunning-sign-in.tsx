@@ -125,7 +125,7 @@ const SignIn1 = () => {
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center rounded-3xl border border-line bg-gradient-to-br from-surface/90 to-surface/60 p-8 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)] backdrop-blur-xl">
         {/* Logo */}
         <Image
-          src="/vellumic-logo.png"
+          src="/vellumic-mark.svg" unoptimized
           alt="Vellumic"
           width={56}
           height={56}

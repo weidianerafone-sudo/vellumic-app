@@ -59,13 +59,43 @@ export async function POST(request: Request) {
       },
     });
 
-    return Response.json({
-      headline: String(result.headline ?? ""),
-      summary: String(result.summary ?? ""),
-      highlights: (Array.isArray(result.highlights) ? result.highlights : []).map(String).slice(0, 5),
-      moodTrend: String(result.moodTrend ?? ""),
-      nextFocus: String(result.nextFocus ?? ""),
+    const clean = {
+      headline: String(result.headline ?? "").slice(0, 300),
+      summary: String(result.summary ?? "").slice(0, 5000),
+      highlights: (Array.isArray(result.highlights) ? result.highlights : []).map((h) => String(h).slice(0, 300)).slice(0, 5),
+      moodTrend: String(result.moodTrend ?? "").slice(0, 1000),
+      nextFocus: String(result.nextFocus ?? "").slice(0, 1000),
       itemCount: items.length,
+    };
+
+    // Save it (one review per period and start date; regenerating replaces it).
+    const { data: saved, error: saveError } = await supabase
+      .from("summaries")
+      .upsert(
+        {
+          user_id: userId,
+          period,
+          start_date: start,
+          end_date: end,
+          headline: clean.headline,
+          summary: clean.summary,
+          highlights: clean.highlights,
+          mood_trend: clean.moodTrend,
+          next_focus: clean.nextFocus,
+          item_count: clean.itemCount,
+        },
+        { onConflict: "user_id,period,start_date" },
+      )
+      .select("id, updated_at")
+      .single();
+    if (saveError) console.error("[ai] could not save summary:", saveError.message);
+
+    return Response.json({
+      ...clean,
+      period,
+      startDate: start,
+      endDate: end,
+      ...(saved ? { id: saved.id, savedAt: saved.updated_at } : {}),
     } satisfies SummaryResult);
   } catch (err) {
     return errorResponse(err);

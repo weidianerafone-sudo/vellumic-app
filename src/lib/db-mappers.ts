@@ -61,6 +61,7 @@ export function archiveToEvent(r: TableRow<"archive_items">): CalEvent {
     date: r.date,
     notes: r.description ?? undefined,
     tags: r.tags ?? [],
+    pinned: r.pinned,
     kind: KIND_FROM_TYPE[r.type],
     category: r.category,
   };
@@ -96,6 +97,7 @@ export function archiveColumns(e: Partial<CalEvent>) {
   return {
     ...(e.title !== undefined && { title: e.title }),
     ...(e.date !== undefined && { date: e.date }),
+    ...(e.pinned !== undefined && { pinned: e.pinned }),
     ...("notes" in e && { description: e.notes || null }),
     ...(e.tags !== undefined && { tags: e.tags }),
     ...(e.category !== undefined && { category: e.category }),

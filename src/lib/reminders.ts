@@ -85,7 +85,7 @@ export async function askNotificationPermission(): Promise<NotifyPermission> {
 export function showNotification(title: string, body: string, tag?: string) {
   if (notificationPermission() !== "granted") return false;
   try {
-    const n = new Notification(title, { body, tag, icon: "/vellumic-logo.png" });
+    const n = new Notification(title, { body, tag, icon: "/icon.png" });
     n.onclick = () => {
       window.focus();
       n.close();

@@ -35,6 +35,8 @@ export type CalEvent = {
   /** Description / notes. */
   notes?: string;
   tags?: string[];
+  /** Archive items only: kept at the top of the archive. */
+  pinned?: boolean;
   kind: EventKind;
   category: CategoryId;
   done?: boolean;
