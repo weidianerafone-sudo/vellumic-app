@@ -240,7 +240,7 @@ export function Today({ store }: { store: VellumicStore }) {
               value={mood ? <span title={t(mood.label)}>{mood.emoji}</span> : <span className="text-muted">–</span>}
               hint={mood ? t(mood.label) : t("not set")}
             />
-            <StatTile icon={CalendarClock} label="Week" value={doneThisWeek} hint="tasks done" />
+            <StatTile icon={CalendarClock} label="Week" value={doneThisWeek} hint={doneThisWeek === 1 ? "task done" : "tasks done"} />
           </div>
 
           <FocusTimer key={todayKey} todayKey={todayKey} />

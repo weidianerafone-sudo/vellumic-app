@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
-import { currentLocale, useT } from "@/lib/i18n";
+import { currentLocale, useT, type T } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { CATEGORIES, MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
@@ -40,6 +40,8 @@ export function InsightsView() {
 
 const RANGES = [7, 30, 90] as const;
 type RangeId = (typeof RANGES)[number];
+
+const dayCount = (t: T, n: number) => t(n === 1 ? "{n} day" : "{n} days", { n });
 
 const fmtDay = (k: DateKey) =>
   fromKey(k).toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric" });
@@ -610,8 +612,8 @@ function Highlights({ store, rangeEvents, days }: { store: VellumicStore; rangeE
         "–"
       ),
     },
-    { icon: Flame, label: t("Current streak"), value: t("{n} days", { n: currentStreak(journal, todayKey) }) },
-    { icon: Crown, label: t("Longest streak"), value: t("{n} days", { n: longestStreak(journal) }) },
+    { icon: Flame, label: t("Current streak"), value: dayCount(t, currentStreak(journal, todayKey)) },
+    { icon: Crown, label: t("Longest streak"), value: dayCount(t, longestStreak(journal)) },
     { icon: Smile, label: t("Great days"), value: happiest ? `${happiest} 😄` : "–" },
   ];
 

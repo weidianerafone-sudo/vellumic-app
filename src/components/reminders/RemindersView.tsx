@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import {
   AlarmClock,
@@ -71,10 +71,20 @@ function relativeTime(e: CalEvent, nowMin: number, t: T) {
   return t("In {time}", { time: `${h ? `${h}h ` : ""}${m ? `${m}m` : ""}`.trim() });
 }
 
+function minutesNow() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+}
+
 export function RemindersScreen({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal } = store;
   const { t } = useT();
-  const [nowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  const [nowMin, setNowMin] = useState(minutesNow);
+  // Keep "In 2h 15m" / "Happening now" fresh while the page stays open.
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMin(minutesNow()), 30_000);
+    return () => window.clearInterval(id);
+  }, []);
   const tomorrowKey = toKey(addDays(fromKey(todayKey), 1));
   const horizon = toKey(addDays(fromKey(todayKey), 14));
   const weekEnd = toKey(addDays(fromKey(todayKey), 7));

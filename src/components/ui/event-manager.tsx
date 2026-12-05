@@ -954,7 +954,7 @@ function MonthView({
               {...dropOnDay(key)}
               role="button"
               tabIndex={0}
-              aria-label={t("{date}, {n} items. Open day", {
+              aria-label={t(items.length === 1 ? "{date}, {n} item. Open day" : "{date}, {n} items. Open day", {
                 date: day.toLocaleDateString(locale, { dateStyle: "full" }),
                 n: items.length,
               })}

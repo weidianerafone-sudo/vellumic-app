@@ -3,9 +3,10 @@
 import { useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { CheckCircle2, LoaderCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "@/lib/i18n";
+import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { PasswordField } from "./PasswordField";
 
 export function ResetPasswordForm() {
@@ -37,7 +38,13 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <div className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
+    <div className="relative grid min-h-dvh place-items-center bg-canvas px-4 py-20">
+      <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-4 sm:px-6">
+        <Link href="/" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-ink">
+          <ArrowLeft className="size-4" aria-hidden /> {t("Home")}
+        </Link>
+        <LanguageSwitch />
+      </div>
       <div className="w-full max-w-sm rounded-3xl border border-line bg-surface p-8 shadow-[0_30px_80px_-30px_rgb(0_0_0/0.45)]">
         <Image src="/vellumic-mark.svg" unoptimized alt="Vellumic" width={48} height={48} className="mx-auto mb-5 rounded-[28%]" />
         {done ? (

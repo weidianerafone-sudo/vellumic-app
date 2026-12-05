@@ -35,7 +35,23 @@ type Result = {
   icon: LucideIcon;
   category?: CategoryId;
   meta: string;
+  /** Notes / description, also searched. */
+  body?: string;
+  tags?: string[];
 };
+
+const LIMIT = 100;
+
+/** Does the result match the query in its title, notes or tags? */
+function matches(r: Result, q: string) {
+  if (!q) return true;
+  const needle = q.toLowerCase();
+  return (
+    r.title.toLowerCase().includes(needle) ||
+    !!r.body?.toLowerCase().includes(needle) ||
+    !!r.tags?.some((tag) => tag.toLowerCase().includes(needle))
+  );
+}
 
 /** Wrap matches of `q` in <mark>. */
 function Highlight({ text, q }: { text: string; q: string }) {
@@ -76,6 +92,8 @@ function SearchPage({ store }: { store: VellumicStore }) {
         href: isArchive ? "/archive" : "/",
         icon: e.kind === "tasks" ? CircleCheck : KIND_ICON[e.kind]!,
         category: e.category,
+        body: e.notes,
+        tags: e.tags,
         meta:
           e.kind === "tasks"
             ? e.done ? t("Task · done") : t("Task")
@@ -98,9 +116,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
     return items.sort((a, b) => b.date.localeCompare(a.date));
   }, [store.events, store.journal, t]);
 
-  const results = all.filter(
-    (r) => (kind === "all" || r.kind === kind) && (!query || r.title.toLowerCase().includes(query.toLowerCase())),
-  );
+  const results = all.filter((r) => (kind === "all" || r.kind === kind) && matches(r, query));
 
   return (
     <div className="scroll-slim h-full overflow-y-auto">
@@ -144,13 +160,16 @@ function SearchPage({ store }: { store: VellumicStore }) {
         <p className="text-xs text-muted" aria-live="polite">
           {query
             ? t(results.length === 1 ? "{n} result for “{q}”" : "{n} results for “{q}”", { n: results.length, q: query })
-            : t("{n} items, newest first", { n: results.length })}
+            : t(results.length === 1 ? "{n} item, newest first" : "{n} items, newest first", { n: results.length })}
         </p>
 
         {results.length ? (
           <ul className="space-y-2">
-            {results.slice(0, 100).map((r) => {
+            {results.slice(0, LIMIT).map((r) => {
               const Icon = r.icon;
+              const inTitle = !query || r.title.toLowerCase().includes(query.toLowerCase());
+              const inBody = !!query && !inTitle && !!r.body?.toLowerCase().includes(query.toLowerCase());
+              const tag = query && !inTitle && !inBody ? r.tags?.find((x) => x.toLowerCase().includes(query.toLowerCase())) : undefined;
               return (
                 <li key={r.id}>
                   <Link
@@ -167,8 +186,14 @@ function SearchPage({ store }: { store: VellumicStore }) {
                       <span className="block text-sm font-semibold leading-snug">
                         <Highlight text={snippet(r.title, query)} q={query} />
                       </span>
+                      {inBody && r.body && (
+                        <span className="mt-0.5 block text-[13px] leading-snug text-muted">
+                          <Highlight text={snippet(r.body, query)} q={query} />
+                        </span>
+                      )}
                       <span className="mt-0.5 block text-xs text-muted">
-                        {r.meta} ·{" "}
+                        {r.meta}
+                        {tag ? ` · #${tag}` : ""} ·{" "}
                         {fromKey(r.date).toLocaleDateString(currentLocale(), { month: "short", day: "numeric", year: "numeric" })}
                       </span>
                     </span>
@@ -177,7 +202,13 @@ function SearchPage({ store }: { store: VellumicStore }) {
               );
             })}
           </ul>
-        ) : (
+        ) : null}
+        {results.length > LIMIT && (
+          <p className="text-center text-xs text-muted">
+            {t("Showing the newest {n}. Type more words to narrow it down.", { n: LIMIT })}
+          </p>
+        )}
+        {results.length ? null : (
           <EmptyNote>{query ? t("No matches. Try another word, or ask AI.") : t("Nothing saved yet.")}</EmptyNote>
         )}
       </div>

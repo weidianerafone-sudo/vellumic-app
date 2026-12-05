@@ -12,7 +12,8 @@ A calm personal workspace: an interactive **calendar** for tasks and daily logs,
 - Export to Google Calendar / Apple Calendar / Outlook (`.ics`)
 - Installable app (PWA) with an offline page
 - Sign in with email or Google; forgot password; change email or password; delete account
-- English and Indonesian (switch in the top bar or Settings)
+- English and Indonesian everywhere, including the privacy policy (switch in the top bar or Settings)
+- Search across titles, notes and tags of tasks, logs, journal and archive
 - Error reports from the browser go to the `client_errors` table (no journal content)
 - Public landing page at `/welcome`
 
@@ -49,7 +50,7 @@ src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, in
 src/app/welcome/      public landing page
 src/app/login/        sign in / create account / forgot password
 src/app/reset-password/  choose a new password from the email link
-src/app/privacy/      privacy policy (public)
+src/app/privacy/      privacy policy (public; text in components/legal, contact email set in page.tsx)
 src/app/auth/         email-link handlers (/auth/callback, /auth/confirm)
 src/app/api/ai/       Gemini routes: ask, summary (require login)
 src/components/       UI, grouped by page; shared primitives in components/ui

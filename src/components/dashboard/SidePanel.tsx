@@ -160,7 +160,7 @@ function Collapsible({
         {badge !== undefined && (
           <span
             className="mr-1 rounded-full bg-line px-2 py-0.5 text-[11px] font-semibold text-muted"
-            title={t("{n} items", { n: badge })}
+            title={t(badge === 1 ? "{n} item" : "{n} items", { n: badge })}
           >
             {badge}
           </span>
