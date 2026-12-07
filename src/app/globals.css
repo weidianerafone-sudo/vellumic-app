@@ -160,3 +160,35 @@ body {
   -webkit-user-select: none;
   user-select: none;
 }
+
+/* Guide page */
+@keyframes guide-confetti {
+  0% { transform: translateY(-10px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(260px) rotate(540deg); opacity: 0; }
+}
+@keyframes guide-shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-5px); }
+  40%, 80% { transform: translateX(5px); }
+}
+@keyframes guide-flash {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--brand) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+@keyframes guide-float {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-10px) rotate(6deg); }
+}
+@keyframes guide-wiggle {
+  0%, 60%, 100% { transform: rotate(0deg); }
+  15%, 45% { transform: rotate(-18deg); }
+  30% { transform: rotate(14deg); }
+}
+@keyframes guide-travel {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+@keyframes guide-bar {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}

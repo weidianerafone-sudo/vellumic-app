@@ -37,6 +37,7 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - New page `/guide` (rail icon on desktop, "How to use Vellumic" in the phone Menu, link in the Get started card).
 - "Vellumic in one minute", the daily routine, a "Which page do I need?" list, one part per page (what it is for, when to use it, steps, tips, open button), phone gestures, and FAQ.
 - Search box filters the guide; text lives in `src/components/guide/guide-content.ts` and is translated in `i18n-id.ts`.
+- Interactive version: every part has a live, tappable mini preview (`GuideDemos.tsx`, nothing is saved) that lights up the part each step talks about; steps are a stepper with Play/Next; "Got it!" marks a part explored (`localStorage` `vellumic-guide-seen`), with a progress bar, checkmarks, "Start the tour / Continue" and confetti when all 10 are done. "Which page do I need?" became pick-a-chip with an answer card. Scroll-in animations respect reduced motion.
 
 ### Ideas not built yet
 - **Bab Hidupku** (life chapters) and **Kalender Bayangan** (shadow calendar) – see the proposal in the chat.
