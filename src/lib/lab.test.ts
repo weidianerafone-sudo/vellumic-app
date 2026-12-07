@@ -240,3 +240,14 @@ describe("rules", () => {
     expect(over.get(TODAY)).toBe(7);
   });
 });
+
+describe("sample data", () => {
+  it("contains a few clear patterns", async () => {
+    const { labSample } = await import("./lab");
+    const { tasks, journal } = labSample(TODAY);
+    const events: CalEvent[] = tasks.map((t, i) => ({ id: `s${i}`, kind: "tasks", ...t }));
+    const m = mirror(events, journal as Record<string, JournalEntry>, TODAY, 60);
+    expect(m.findings.length).toBeGreaterThanOrEqual(3);
+    expect(m.findings.some((f) => f.id === "busy-days" && f.rule)).toBe(true);
+  });
+});

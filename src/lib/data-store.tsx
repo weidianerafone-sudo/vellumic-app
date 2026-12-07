@@ -186,6 +186,9 @@ async function deleteRows(items: { kind: EventKind; id: string }[]) {
 }
 
 /** Text in the user's language, for toasts shown from here. */
+/** Tell other parts of the app (e.g. Life Lab) that everything was reloaded. */
+const dataChanged = () => window.dispatchEvent(new Event("vellumic:data-changed"));
+
 const tr = (text: string, vars?: Record<string, string | number>) => translate(getLang(), text, vars);
 const short = (s: string) => (s.length > 40 ? `${s.slice(0, 38)}…` : s);
 
@@ -532,11 +535,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sb().from("archive_items").delete().not("id", "is", null),
       sb().from("journal_entries").delete().not("id", "is", null),
       sb().from("summaries").delete().not("id", "is", null),
+      sb().from("lab_experiments").delete().not("id", "is", null),
+      sb().from("lab_rules").delete().not("id", "is", null),
     ]);
     const tasks = await sb().from("tasks").delete().not("id", "is", null);
     const err = [...results, tasks].find((r) => r.error)?.error;
     const { data: rows } = await loadAll();
     if (rows) setData((d) => (d ? { ...d, ...rows } : d));
+    dataChanged();
     if (err) {
       fail("Could not delete everything", err);
       return false;
@@ -651,6 +657,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       return false;
     }
     setData((d) => (d ? { ...d, ...rows } : d));
+    dataChanged();
     return true;
   }, [fail]);
 

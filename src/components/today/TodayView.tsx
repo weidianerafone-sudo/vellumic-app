@@ -28,6 +28,7 @@ import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { EventMeta } from "@/components/ui/event-meta";
 import { GetStarted } from "@/components/today/GetStarted";
 import { FocusTimer } from "@/components/today/FocusTimer";
+import { LabTodayCard } from "@/components/lab/LabWidgets";
 import { Card, EmptyNote, PageSkeleton, StatTile, btnPrimary, btnSecondary } from "@/components/shell/ui";
 
 export function TodayView() {
@@ -106,6 +107,7 @@ export function Today({ store }: { store: VellumicStore }) {
         {/* ---------------- left column ---------------- */}
         <div className="min-w-0 space-y-6">
           <GetStarted store={store} />
+          <LabTodayCard store={store} />
           {/* Manage your day */}
           <section>
             <h2 className="mb-3 text-lg font-extrabold tracking-tight">{t("Manage your day")}</h2>

@@ -464,3 +464,59 @@ export const experimentFromRow = (r: ExperimentRow): Experiment => ({
   archiveItemId: r.archive_item_id ?? undefined,
   createdAt: r.created_at,
 });
+
+// ---------- Sample data ----------
+
+const SAMPLE_TASKS = [
+  "Reply to emails",
+  "Plan the week",
+  "Gym session",
+  "Read 20 pages",
+  "Team sync",
+  "Groceries",
+  "Write project notes",
+  "Call a friend",
+];
+const SAMPLE_NOTES = [
+  "Calm day, got the important things done.",
+  "Too much on my plate today.",
+  "Good focus in the morning.",
+  "Tired, but a walk helped.",
+  "Nice evening with friends.",
+];
+
+export type SampleTask = { date: DateKey; title: string; time?: string; done: boolean; category: CategoryId; tags: string[] };
+
+/**
+ * Six weeks of example tasks and moods that contain a few clear patterns
+ * (busy days → lower mood, mornings get done, journaling → better next day),
+ * so the Lab has something to show before the user has enough data of their own.
+ */
+export function labSample(todayKey: DateKey): { tasks: SampleTask[]; journal: Record<DateKey, { mood: number; excerpt?: string }> } {
+  const tasks: SampleTask[] = [];
+  const journal: Record<DateKey, { mood: number; excerpt?: string }> = {};
+  const days = dateRange(shiftKey(todayKey, -42), shiftKey(todayKey, -1));
+  let wroteYesterday = false;
+  days.forEach((date, i) => {
+    const count = ((i * 5 + 3) % 7) + 2; // 2..8
+    const busy = count > 6;
+    const deep = i % 4 === 1;
+    for (let k = 0; k < count; k++) {
+      const morning = k % 2 === 0;
+      const missed = (busy && k >= count - 3) || (!wroteYesterday && k === count - 1) || (!morning && k === 1 && i % 3 === 0);
+      tasks.push({
+        date,
+        title: SAMPLE_TASKS[(i + k) % SAMPLE_TASKS.length],
+        time: `${String(morning ? 7 + k / 2 : 13 + (k - 1) / 2).padStart(2, "0")}:00`,
+        done: !missed,
+        category: (["work", "personal", "health", "study"] as const)[k % 4],
+        tags: deep && k === 0 ? ["Deep work"] : [],
+      });
+    }
+    const writes = i % 3 !== 2;
+    const mood = Math.max(1, Math.min(5, (busy ? 2 : count <= 4 ? 4 : 3) + (deep ? 1 : 0)));
+    journal[date] = { mood, ...(writes ? { excerpt: SAMPLE_NOTES[i % SAMPLE_NOTES.length] } : {}) };
+    wroteYesterday = writes;
+  });
+  return { tasks, journal };
+}
