@@ -15,6 +15,7 @@ A calm personal workspace: an interactive **calendar** for tasks and daily logs,
 - English and Indonesian everywhere, including the privacy policy (switch in the top bar or Settings)
 - Search across titles, notes and tags of tasks, logs, journal and archive
 - Error reports from the browser go to the `client_errors` table (no journal content)
+- **Life Lab** (`/lab`): patterns in your own tasks, moods and journal (calculated in the browser), 7/14/21-day experiments with honest results and shareable images, and a personal rulebook with gentle nudges
 - Public landing page at `/welcome`
 
 Live: https://vellumic-app.vercel.app
@@ -41,20 +42,22 @@ Live: https://vellumic-app.vercel.app
 3. Apply the database migrations in `supabase/migrations/` (in filename order) to your Supabase project.
 4. `npm run dev` and open http://localhost:3000.
 
-Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`.
+Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm test` (unit tests), `npm run build`.
 
 ## Project layout
 
 ```
-src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, reminders, search, settings
+src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, lab, reminders, search, settings
 src/app/welcome/      public landing page
 src/app/login/        sign in / create account / forgot password
 src/app/reset-password/  choose a new password from the email link
 src/app/privacy/      privacy policy (public; text in components/legal, contact email set in page.tsx)
 src/app/auth/         email-link handlers (/auth/callback, /auth/confirm)
-src/app/api/ai/       Gemini routes: ask, summary (require login)
+src/app/api/ai/       Gemini routes: ask, summary, lab (require login)
 src/components/       UI, grouped by page; shared primitives in components/ui
 src/lib/data-store.tsx  loads and saves the signed-in user's data (Supabase)
+src/lib/lab.ts        Life Lab math (patterns, experiment results), tested in lab.test.ts
+src/lib/lab-store.tsx Life Lab experiments and rules (Supabase)
 src/lib/i18n*.ts(x)   English / Indonesian: wrap text in t("…"), translations in i18n-id.ts
 src/lib/supabase/     browser, server and proxy clients + generated types
 src/proxy.ts          refreshes the session and sends signed-out visitors to /login

@@ -15,9 +15,11 @@ import {
   ChevronRight,
   Download,
   Flag,
+  FlaskConical,
   Globe,
   Heart,
   Languages,
+  Lightbulb,
   ListChecks,
   Lock,
   Repeat,
@@ -68,6 +70,9 @@ export function Landing() {
           <div className="ml-6 hidden items-center gap-1 text-sm font-semibold text-muted md:flex">
             <a href="#features" className="rounded-full px-3 py-1.5 transition-colors hover:bg-panel hover:text-ink">
               {t("Features")}
+            </a>
+            <a href="#lab" className="rounded-full px-3 py-1.5 transition-colors hover:bg-panel hover:text-ink">
+              {t("Life Lab")}
             </a>
             <a href="#how" className="rounded-full px-3 py-1.5 transition-colors hover:bg-panel hover:text-ink">
               {t("How it works")}
@@ -209,6 +214,42 @@ export function Landing() {
                 text={t("Get a nudge before things start, and see how your weeks really went.")}
               />
             </div>
+          </div>
+        </section>
+
+        {/* ---------------- life lab ---------------- */}
+        <section id="lab" className="scroll-mt-20">
+          <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-20 sm:px-6 grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-brand px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-on-brand">
+                <FlaskConical className="size-3.5" /> {t("New · Life Lab")}
+              </span>
+              <h2 className="mt-4 text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">
+                {t("Find out what really works for you")}
+              </h2>
+              <p className="mt-3 text-pretty text-muted">
+                {t("Most apps only store your notes. Life Lab reads the tasks, moods and journal you already keep, spots your patterns, and helps you test small changes with your own data.")}
+              </p>
+              <ol className="mt-6 space-y-3">
+                {[
+                  [t("Mirror"), t("“On days with more than 6 tasks, your mood tends to be lower.” Found for you, with the number of days behind it.")],
+                  [t("Experiment"), t("Try one habit for 7, 14 or 21 days. A daily task and reminder are set up for you.")],
+                  [t("Result"), t("An honest verdict: seems to help, no clear difference, or not enough data yet. Share it as an image.")],
+                  [t("Rulebook"), t("Keep what works. Gentle nudges when you are about to overload a day.")],
+                ].map(([title, text], i) => (
+                  <li key={title} className="flex gap-3">
+                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-sm font-extrabold text-on-brand">{i + 1}</span>
+                    <p className="text-sm leading-relaxed">
+                      <strong className="font-bold">{title}.</strong> <span className="text-muted">{text}</span>
+                    </p>
+                  </li>
+                ))}
+              </ol>
+              <p className="mt-6 flex items-center gap-2 text-xs font-medium text-muted">
+                <Lock className="size-3.5" /> {t("Calculated in your browser. Your entries never leave your account.")}
+              </p>
+            </div>
+            <LabPreview />
           </div>
         </section>
 
@@ -375,6 +416,59 @@ function Perk({ icon: Icon, title, text }: { icon: LucideIcon; title: string; te
       <p className="mt-3 font-bold">{title}</p>
       <p className="mt-1 text-sm text-muted">{text}</p>
     </li>
+  );
+}
+
+/** A static picture of the Life Lab page (sample numbers, not real data). */
+function LabPreview() {
+  const { t } = useT();
+  return (
+    <div aria-hidden className="relative">
+      <div className="absolute -inset-6 -z-10 rounded-[40px] bg-gradient-to-br from-brand-soft to-transparent blur-2xl" />
+      <div className="rounded-[28px] border border-line bg-surface p-4 shadow-[0_30px_60px_-30px_rgb(0_0_0/0.45)] sm:p-5">
+        <div className="rounded-2xl border border-line p-4">
+          <div className="flex items-start gap-2">
+            <Lightbulb className="mt-0.5 size-4 shrink-0 text-brand" />
+            <p className="flex-1 text-sm font-semibold leading-snug">{t("On days with more than {n} tasks, your mood tends to be lower.", { n: 6 })}</p>
+            <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-on-brand">{t("Strong")}</span>
+          </div>
+          {[
+            [t("More than {n} tasks", { n: 6 }), "😕 2.6", 52, 14],
+            [t("{n} or fewer", { n: 6 }), "🙂 3.9", 78, 31],
+          ].map(([label, value, w, days], i) => (
+            <div key={i} className="mt-3 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-muted">{label}</span>
+                <span className="font-semibold">
+                  {value} <span className="font-normal text-muted">· {t("{n} days", { n: days as number })}</span>
+                </span>
+              </div>
+              <span className="mt-1 block h-2 overflow-hidden rounded-full bg-panel">
+                <span className={cn("block h-full rounded-full", i === 0 ? "bg-brand" : "bg-muted/50")} style={{ width: `${w}%` }} />
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 rounded-2xl border border-line p-4">
+          <div className="flex items-center gap-3">
+            <span className="grid size-10 place-items-center rounded-xl bg-brand text-on-brand">
+              <FlaskConical className="size-5" />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-bold">{t("Walk 20 minutes after lunch")}</p>
+              <p className="text-xs text-muted">
+                {t("Experiment day {day} of {total}", { day: 14, total: 14 })} · {t("done {n} times", { n: 11 })}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 h-1.5 rounded-full bg-brand" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-[var(--ev-study)] px-3 py-1 text-xs font-bold text-white">{t("Seems to help")}</span>
+            <span className="text-xs text-muted">{t("{d} mood points vs {what}", { d: "+0.8", what: t("Days you skipped").toLowerCase() })}</span>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }
 

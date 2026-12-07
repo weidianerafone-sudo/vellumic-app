@@ -1,0 +1,36 @@
+# Progress
+
+## 2026-12-07 · Phone experience
+
+- No page scrolls sideways on phones any more (Settings was 830px wide).
+- New bottom bar: Today · Calendar · **+** · Journal · Menu. "+" opens a sheet to add a journal entry, task, log, moment, project or finding. Menu reaches every other page, plus theme, language and sign out.
+- Calendar on phones: one-row header, labelled view switcher, coloured dots in month view, swipe left/right to change month/week/day, "move to another day" button in the day sheet, long-press drag fixed on Android.
+- Pull down from the top of any page to refresh.
+
+## 2026-12-07 · Life Lab ("Lab Hidup")
+
+New page `/lab` (desktop rail, and Menu on phones).
+
+1. **Mirror** – patterns from the last 30/60/90 days, calculated in the browser (`src/lib/lab.ts`, no AI):
+   busy days vs mood, best weekday, journaling vs next-day completion, tags/categories vs mood, morning vs afternoon tasks.
+   Each shows both groups, the difference and the number of days. Needs at least 5 days per group
+   (4 per weekday) and a difference of ≥ 0.3 mood points or ≥ 10 percentage points; otherwise it says "not enough data yet".
+   Wording is always "tends to", never cause and effect. Sorted by strength.
+2. **Experiments** – from a finding ("Make it an experiment") or by hand: habit, 7/14/21 days, metric (mood / % tasks done / journaling),
+   start today or tomorrow, optional reminder time. Creates a daily repeating task tagged `Lab`. Pause/resume, end early, delete with Undo.
+   Today page shows "Experiment day 6 of 14 · done 5 times" with a tick button.
+3. **Results** – days the habit was done vs skipped (or vs the same number of days before, if it was never skipped):
+   mood, % tasks done (habit task excluded), journaling, number of days. Verdict: seems to help / no clear difference / not enough data
+   (needs 3 days on each side). Optional AI summary (`/api/ai/lab`, sends only the numbers). PNG card 1080×1920 and 1080×1080.
+4. **My rulebook** – save a finished result to the Archive as a finding (linked to the experiment); "max tasks per day" rule from the
+   busy-days finding or by hand. When a task pushes a day over the limit, a nudge offers Move to the next day / Ignore / Turn off rule,
+   at most once a day per rule.
+
+Also: empty state with sample data, Life Lab section on `/welcome`, privacy note on the page and in `/privacy` (AI section),
+English + Indonesian, lab tables included in "Delete all data".
+
+Database: `supabase/migrations/20261207100000_vellumic_life_lab.sql` (`lab_experiments`, `lab_rules`, owner-only RLS) – applied.
+Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
+
+### Ideas not built yet
+- **Bab Hidupku** (life chapters) and **Kalender Bayangan** (shadow calendar) – see the proposal in the chat.

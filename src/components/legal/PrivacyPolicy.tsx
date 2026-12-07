@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 
 /** Date the policy text last changed (local time, formatted per language). */
-const UPDATED = new Date(2026, 11, 4);
+const UPDATED = new Date(2026, 11, 7);
 
 const TOC: [id: string, label: string][] = [
   ["overview", "Overview"],
@@ -164,6 +164,11 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
               <p>
                 {t(
                   "We send this data through Google's API only to produce your result, and we do not use it to train models. Google's handling of API data is described in its own terms and privacy policy. AI answers can be wrong; always check them against your records.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "Life Lab (patterns, experiments and results) is calculated in your browser from data already in your account; nothing extra is collected. Your experiments and rules are stored in your account like your other notes and are deleted with them. If you tap “AI summary” on a result, only the numbers of that result (such as average mood and the number of days) and the habit's name are sent to Google Gemini, never your journal or task text. Result images are made on your device and only shared if you share them.",
                 )}
               </p>
             </Section>
