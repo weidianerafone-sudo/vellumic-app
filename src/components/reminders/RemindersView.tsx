@@ -111,7 +111,7 @@ export function RemindersScreen({ store }: { store: VellumicStore }) {
   const moveTo = (id: string, date: DateKey) => store.updateEvent(id, { date });
 
   return (
-    <div className="scroll-slim h-full overflow-y-auto">
+    <div className="scroll-slim h-full overflow-y-auto overflow-x-hidden">
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">
           <h1 className="text-[24px] font-extrabold tracking-tight md:text-[30px]">{t("Reminders")}</h1>

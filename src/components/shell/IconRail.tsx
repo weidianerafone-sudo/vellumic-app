@@ -10,6 +10,7 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  FlaskConical,
   House,
   LogOut,
   Search,
@@ -22,14 +23,15 @@ import { useT } from "@/lib/i18n";
 import { signOut, useCurrentUser } from "@/lib/data-store";
 import { ThemePicker, ThemeToggleButton } from "./ThemeControls";
 
-type NavItem = { href: string; label: string; icon: LucideIcon; mobile?: boolean };
+type NavItem = { href: string; label: string; icon: LucideIcon };
 
 const NAV: NavItem[] = [
-  { href: "/today", label: "Today", icon: House, mobile: true },
+  { href: "/today", label: "Today", icon: House },
   { href: "/insights", label: "Insights", icon: ChartColumn },
-  { href: "/journal", label: "Journal", icon: BookOpen, mobile: true },
-  { href: "/", label: "Calendar", icon: CalendarDays, mobile: true },
-  { href: "/archive", label: "Archive", icon: Archive, mobile: true },
+  { href: "/journal", label: "Journal", icon: BookOpen },
+  { href: "/", label: "Calendar", icon: CalendarDays },
+  { href: "/archive", label: "Archive", icon: Archive },
+  { href: "/lab", label: "Lab", icon: FlaskConical },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/search", label: "Search", icon: Search },
 ];
@@ -191,37 +193,5 @@ export function AccountMenu({ placement = "right" }: { placement?: "right" | "to
         </div>
       )}
     </div>
-  );
-}
-
-/** Bottom tab bar on phones: the current page becomes a solid pill with its name. */
-export function MobileTabBar() {
-  const isActive = useIsActive();
-  const { t } = useT();
-  return (
-    <nav
-      aria-label={t("Main")}
-      className="fixed inset-x-3 bottom-3 z-30 flex h-16 items-center justify-between gap-1 rounded-[28px] border border-line bg-surface/95 px-2 shadow-[0_16px_40px_-16px_rgb(0_0_0/0.45)] backdrop-blur md:hidden"
-    >
-      {NAV.filter((n) => n.mobile).map(({ href, label, icon: Icon }) => {
-        const active = isActive(href);
-        return (
-          <Link
-            key={href}
-            href={href}
-            aria-label={t(label)}
-            aria-current={active ? "page" : undefined}
-            className={cn(
-              "flex h-11 items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all duration-200",
-              active ? "bg-brand px-4 text-on-brand" : "w-11 text-muted hover:text-ink",
-            )}
-          >
-            <Icon className="size-5 shrink-0" strokeWidth={active ? 2.4 : 1.9} />
-            {active && <span>{t(label)}</span>}
-          </Link>
-        );
-      })}
-      <AccountMenu placement="top" />
-    </nav>
   );
 }

@@ -119,7 +119,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
   const results = all.filter((r) => (kind === "all" || r.kind === kind) && matches(r, query));
 
   return (
-    <div className="scroll-slim h-full overflow-y-auto">
+    <div className="scroll-slim h-full overflow-y-auto overflow-x-hidden">
       <PageHeader title="Search" subtitle="Find anything in your tasks, logs, journal and archive." />
       <div className="mx-auto max-w-3xl space-y-5 px-4 py-6 md:px-8">
         <div className="relative">

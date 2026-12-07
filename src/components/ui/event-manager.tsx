@@ -13,6 +13,7 @@ import Link from "next/link";
 import { endOf } from "@/lib/time";
 import {
   CalendarArrowDown,
+  CalendarArrowRight,
   Calendar as CalendarIcon,
   Check,
   ChevronDown,
@@ -57,6 +58,7 @@ import type { EventPatch, NewEvent, SeriesScope } from "@/lib/data-store";
 import { EventMeta } from "@/components/ui/event-meta";
 import { downloadIcs } from "@/lib/ics";
 import { toast } from "@/lib/toast";
+import { useCoarsePointer } from "@/lib/use-coarse-pointer";
 import {
   EventEditor,
   draftFromEvent,
@@ -73,7 +75,6 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -181,9 +182,8 @@ function readDraggedId(ev: DragEvent) {
 
 export function EventManager(p: EventManagerProps) {
   const { t } = useT();
-  const [view, setView] = useState<CalendarView>(() =>
-    typeof window !== "undefined" && window.innerWidth < 640 ? "list" : (p.defaultView ?? "month"),
-  );
+  const [view, setView] = useState<CalendarView>(p.defaultView ?? "month");
+  const coarse = useCoarsePointer();
   const [query, setQuery] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -229,6 +229,13 @@ export function EventManager(p: EventManagerProps) {
       : view === "week"
         ? weekTitle(p.date, currentLocale())
         : p.date.toLocaleDateString(currentLocale(), { month: "long", year: "numeric" });
+  // Phones: a shorter title so the arrows stay on the same row.
+  const shortTitle =
+    view === "day"
+      ? p.date.toLocaleDateString(currentLocale(), { weekday: "short", day: "numeric", month: "short" })
+      : view === "week"
+        ? weekTitle(p.date, currentLocale(), false)
+        : p.date.toLocaleDateString(currentLocale(), { month: "short", year: "numeric" });
 
   // ---- create / edit ----
   function openCreate(date: DateKey, time?: string) {
@@ -369,7 +376,9 @@ export function EventManager(p: EventManagerProps) {
   function dragProps(e: CalEvent) {
     const movable = !e.id.startsWith("temp-");
     return {
-      draggable: movable,
+      // Phones use the press-and-hold drag below; the browser's own drag would cancel it.
+      draggable: movable && !coarse,
+      "data-touch-drag": movable ? "" : undefined,
       onDragStart: (ev: DragEvent) => {
         setHover(null);
         ev.dataTransfer.setData("text/vellumic-event", e.id);
@@ -438,6 +447,25 @@ export function EventManager(p: EventManagerProps) {
 
   const shared = { byDay, dragProps, openEdit, showHover, hideHover: () => setHover(null), dragOverKey };
 
+  // ---- swipe left / right on phones to go to the next / previous period ----
+  const swipe = useRef<{ x: number; y: number; at: number; skip: boolean } | null>(null);
+  function onSwipeStart(ev: React.TouchEvent) {
+    const pt = ev.touches[0];
+    if (!pt || ev.touches.length > 1) return (swipe.current = null);
+    // Rows that scroll sideways keep their own swipe.
+    const row = (ev.target as HTMLElement).closest<HTMLElement>(".overflow-x-auto, .overflow-auto");
+    swipe.current = { x: pt.clientX, y: pt.clientY, at: Date.now(), skip: !!row && row.scrollWidth > row.clientWidth + 1 };
+  }
+  function onSwipeEnd(ev: React.TouchEvent) {
+    const s = swipe.current;
+    swipe.current = null;
+    const pt = ev.changedTouches[0];
+    if (!s || !pt || s.skip || touch.current.active || touch.current.justDropped) return;
+    const dx = pt.clientX - s.x;
+    const dy = pt.clientY - s.y;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6 && Date.now() - s.at < 700) navigate(dx < 0 ? 1 : -1);
+  }
+
   return (
     <div ref={root} className={cn("flex min-h-0 flex-col", p.className)}>
       {ghost && (
@@ -458,6 +486,7 @@ export function EventManager(p: EventManagerProps) {
       {/* ---------------- toolbar ---------------- */}
       <div className="space-y-3 border-b border-line px-4 py-4 md:px-6 lg:px-8">
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none sm:gap-3">
           {p.onOpenSidebar && (
             <Button variant="outline" size="icon" onClick={p.onOpenSidebar} aria-label={t("Open calendar panel")} className="lg:hidden">
               <PanelLeft className="h-4 w-4" />
@@ -470,14 +499,15 @@ export function EventManager(p: EventManagerProps) {
             className="group -mx-2 flex min-w-0 items-center gap-1.5 rounded-2xl px-2 py-1 text-left transition-colors hover:bg-panel"
             trigger={
               <>
-                <h1 className="min-w-0 truncate text-[22px] font-extrabold tracking-tight md:text-[28px]">
-                  {view === "list" ? `${title} · ${t("List")}` : title}
+                <h1 className="min-w-0 truncate text-[20px] font-extrabold tracking-tight sm:text-[22px] md:text-[28px]">
+                  <span className="sm:hidden">{shortTitle}</span>
+                  <span className="hidden sm:inline">{view === "list" ? `${title} · ${t("List")}` : title}</span>
                 </h1>
                 <ChevronDown className="size-5 shrink-0 text-muted transition-transform group-data-[state=open]:rotate-180" />
               </>
             }
           />
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:ml-0">
             <Button variant="outline" size="icon" onClick={() => navigate(-1)} aria-label={t("Previous")} className="h-9 w-9">
               <ChevronLeft className="h-4 w-4" />
             </Button>
@@ -488,24 +518,27 @@ export function EventManager(p: EventManagerProps) {
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
+          </div>
 
-          <div className="ml-auto flex items-center gap-2">
-            {/* Phones: dropdown */}
-            <div className="sm:hidden">
-              <Select value={view} onValueChange={(v) => setView(v as CalendarView)}>
-                <SelectTrigger className="h-9 w-[118px]" aria-label={t("View")}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {VIEWS.map(({ id, label, icon: Icon }) => (
-                    <SelectItem key={id} value={id}>
-                      <span className="flex items-center gap-2">
-                        <Icon className="h-4 w-4" /> {t(label)}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+            {/* Phones: full-width segmented control with labels */}
+            <div className="flex h-10 min-w-0 flex-1 items-center gap-0.5 rounded-full border border-line bg-panel p-1 sm:hidden" role="tablist" aria-label={t("View")}>
+              {VIEWS.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={view === id}
+                  onClick={() => setView(id)}
+                  className={cn(
+                    "flex h-full min-w-0 flex-1 items-center justify-center gap-1 rounded-full text-[11px] font-semibold transition-colors",
+                    view === id ? "bg-surface text-ink shadow-sm" : "text-muted",
+                  )}
+                >
+                  <Icon className="size-3.5 shrink-0" />
+                  <span className="truncate">{t(label)}</span>
+                </button>
+              ))}
             </div>
             {/* Larger screens: segmented buttons */}
             <div className="hidden items-center gap-0.5 rounded-full border border-line bg-panel p-1 sm:flex" role="tablist">
@@ -529,7 +562,7 @@ export function EventManager(p: EventManagerProps) {
             <Button
               variant="outline"
               size="icon"
-              className="size-9"
+              className="size-10 shrink-0 sm:size-9"
               disabled={!filtered.length}
               aria-label={t("Export to Google Calendar (.ics)")}
               title={t("Export what you see to Google Calendar (.ics)")}
@@ -545,7 +578,11 @@ export function EventManager(p: EventManagerProps) {
             >
               <CalendarArrowDown className="size-4" />
             </Button>
-            <Button onClick={() => openCreate(p.dayKey ?? (view === "day" ? toKey(p.date) : p.todayKey))} className="h-9">
+            <Button
+              onClick={() => openCreate(p.dayKey ?? (view === "day" ? toKey(p.date) : p.todayKey))}
+              className="h-10 w-10 shrink-0 px-0 sm:h-9 sm:w-auto sm:px-4"
+              aria-label={t("New event")}
+            >
               <Plus className="h-4 w-4" />
               <span className="hidden sm:inline">{t("New event")}</span>
             </Button>
@@ -663,7 +700,7 @@ export function EventManager(p: EventManagerProps) {
       </div>
 
       {/* ---------------- views ---------------- */}
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col" onTouchStart={onSwipeStart} onTouchEnd={onSwipeEnd}>
         {view === "month" && (
           <MonthView
             {...shared}
@@ -729,6 +766,11 @@ export function EventManager(p: EventManagerProps) {
         onToggleDone={(e) => p.onEventUpdate(e.id, { done: !e.done })}
         onQuickAdd={(title) => p.dayKey && p.onEventCreate(p.dayKey, { title, kind: "tasks", category: "work" })}
         onSetMood={(m) => p.dayKey && p.onSetMood?.(p.dayKey, m)}
+        onMoveItem={(e, date) => {
+          if (date === e.date) return;
+          p.onEventUpdate(e.id, { date });
+          toast({ message: t("Moved to {date}", { date: fromKey(date).toLocaleDateString(currentLocale(), { weekday: "short", day: "numeric", month: "short" }) }), tone: "success" });
+        }}
       />
 
       {/* ---------------- create / edit dialog ---------------- */}
@@ -759,9 +801,12 @@ const VIEWS: { id: CalendarView; label: string; icon: typeof CalendarIcon }[] = 
 ];
 
 /** "Dec 1 – 7, 2026" (English) or "1–7 Des 2026" (Indonesian). */
-function weekTitle(d: Date, locale: string) {
+function weekTitle(d: Date, locale: string, withYear = true) {
   const s = startOfWeek(d);
-  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric" }).formatRange(s, addDays(s, 6));
+  return new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...(withYear && { year: "numeric" }) }).formatRange(
+    s,
+    addDays(s, 6),
+  );
 }
 
 function FilterMenu({
@@ -940,7 +985,10 @@ function MonthView({
           </div>
         ))}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-7" style={{ gridTemplateRows: `repeat(${rows}, minmax(5.5rem, 1fr))` }}>
+      <div
+        className="grid min-h-0 flex-1 grid-cols-7 [--row:3.75rem] sm:[--row:5.5rem]"
+        style={{ gridTemplateRows: `repeat(${rows}, minmax(var(--row), 1fr))` }}
+      >
         {days.map((day, i) => {
           const key = toKey(day);
           const items = shared.byDay.get(key) ?? [];
@@ -990,7 +1038,20 @@ function MonthView({
                 </span>
                 {journal && <MoodDot entry={journal[key]} />}
               </div>
-              <div className="flex min-h-0 flex-col gap-1">
+              {/* Phones: coloured dots (titles don't fit); tapping opens the day. */}
+              {items.length > 0 && (
+                <div className="flex flex-wrap items-center justify-center gap-[3px] pt-0.5 sm:hidden" aria-hidden>
+                  {items.slice(0, 4).map((e) => (
+                    <span
+                      key={e.id}
+                      className={cn("size-[6px] rounded-full", e.done && "opacity-40")}
+                      style={{ backgroundColor: categoryColor(e.category) }}
+                    />
+                  ))}
+                  {items.length > 4 && <span className="text-[9px] font-bold leading-none text-muted">+{items.length - 4}</span>}
+                </div>
+              )}
+              <div className="hidden min-h-0 flex-col gap-1 sm:flex">
                 {items.slice(0, max).map((e) => (
                   <EventChip key={e.id} e={e} shared={shared} />
                 ))}
@@ -1508,6 +1569,7 @@ function DaySheet({
   onToggleDone,
   onQuickAdd,
   onSetMood,
+  onMoveItem,
 }: {
   dayKey: DateKey | null;
   todayKey: DateKey;
@@ -1522,9 +1584,12 @@ function DaySheet({
   onToggleDone: (e: CalEvent) => void;
   onQuickAdd: (title: string) => void;
   onSetMood: (m: Mood) => void;
+  onMoveItem: (e: CalEvent, date: DateKey) => void;
 }) {
   const open = dayKey !== null;
   const [quick, setQuick] = useState("");
+  // Swipe right to close, like other phone panels.
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const { t, locale } = useT();
 
   // Escape closes the sheet, but not while the event dialog is on top of it.
@@ -1557,6 +1622,16 @@ function DaySheet({
           "absolute inset-y-0 right-0 flex w-full flex-col bg-surface shadow-[0_24px_60px_-12px_rgb(0_0_0/0.4)] transition-transform duration-300 ease-out sm:w-[420px]",
           open ? "translate-x-0" : "translate-x-full",
         )}
+        onTouchStart={(ev) => {
+          const pt = ev.touches[0];
+          swipe.current = pt && ev.touches.length === 1 ? { x: pt.clientX, y: pt.clientY } : null;
+        }}
+        onTouchEnd={(ev) => {
+          const s = swipe.current;
+          const pt = ev.changedTouches[0];
+          swipe.current = null;
+          if (s && pt && pt.clientX - s.x > 80 && Math.abs(pt.clientX - s.x) > Math.abs(pt.clientY - s.y) * 1.6) onClose();
+        }}
       >
         {d && dayKey && (
           <>
@@ -1644,7 +1719,21 @@ function DaySheet({
                                 <EventMeta e={e} className="ml-1.5 align-middle" />
                               </span>
                             </span>
-                            <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
+                            <span onClick={(ev) => ev.stopPropagation()} onKeyDown={(ev) => ev.stopPropagation()} className="shrink-0">
+                              <DatePicker
+                                value={e.date}
+                                todayKey={todayKey}
+                                onChange={(k) => onMoveItem(e, k)}
+                                align="end"
+                                className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-ink"
+                                trigger={
+                                  <>
+                                    <CalendarArrowRight className="size-4" />
+                                    <span className="sr-only">{t("Move to another day")}</span>
+                                  </>
+                                }
+                              />
+                            </span>
                           </div>
                         </li>
                       );
@@ -1747,7 +1836,7 @@ function ListView({
   }
 
   return (
-    <div className="scroll-slim min-h-0 flex-1 space-y-6 overflow-y-auto px-4 py-5 md:px-6 lg:px-8">
+    <div className="scroll-slim min-h-0 flex-1 space-y-6 overflow-y-auto overflow-x-hidden px-4 py-5 md:px-6 lg:px-8">
       {groups.map(([key, items]) => {
         const d = fromKey(key);
         const isToday = key === todayKey;

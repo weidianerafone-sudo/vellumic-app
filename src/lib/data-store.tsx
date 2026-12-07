@@ -95,6 +95,8 @@ export type VellumicStore = {
   /** Save the journal text for a day to the database. */
   saveJournalText: (date: DateKey, content: string) => Promise<boolean>;
   loadSampleData: () => Promise<void>;
+  /** Fetch everything again from the database (pull to refresh). Resolves to false on failure. */
+  reload: () => Promise<boolean>;
   /** Permanently delete all of this user's tasks, logs, journal and archive items. */
   deleteAllData: () => Promise<boolean>;
   /** Change the display name. */
@@ -111,8 +113,8 @@ type Loaded = {
 
 type DbError = { message: string } | null;
 
-const StoreContext = createContext<VellumicStore | null>(null);
-const UserContext = createContext<VellumicUser | null>(null);
+export const StoreContext = createContext<VellumicStore | null>(null);
+export const UserContext = createContext<VellumicUser | null>(null);
 
 let browserClient: ReturnType<typeof createClient> | null = null;
 /** Created on first use, in the browser only. */
@@ -642,6 +644,16 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setData((d) => (d ? { ...d, ...rows } : d));
   }, [data, todayKey, fail]);
 
+  const reload = useCallback<VellumicStore["reload"]>(async () => {
+    const { data: rows, error } = await loadAll();
+    if (error || !rows) {
+      fail("Could not reload data", error);
+      return false;
+    }
+    setData((d) => (d ? { ...d, ...rows } : d));
+    return true;
+  }, [fail]);
+
   const value = useMemo<VellumicStore | null>(
     () =>
       data && todayKey
@@ -657,13 +669,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
             editJournalText,
             saveJournalText,
             loadSampleData,
+            reload,
             deleteAllData,
             updateName,
             setJournalImage,
             deleteAccount,
           }
         : null,
-    [data, todayKey, addEvent, moveEvent, updateEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, deleteAllData, updateName, setJournalImage, deleteAccount],
+    [data, todayKey, addEvent, moveEvent, updateEvent, toggleDone, deleteEvent, setMood, editJournalText, saveJournalText, loadSampleData, reload, deleteAllData, updateName, setJournalImage, deleteAccount],
   );
 
   return (

@@ -82,7 +82,7 @@ export function Today({ store }: { store: VellumicStore }) {
   const wroteToday = !!journal[todayKey]?.excerpt;
 
   return (
-    <div className="scroll-slim h-full overflow-y-auto">
+    <div className="scroll-slim h-full overflow-y-auto overflow-x-hidden">
       {/* Greeting */}
       <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-5 md:px-8">
         <div className="min-w-0 flex-1 basis-full sm:basis-auto">

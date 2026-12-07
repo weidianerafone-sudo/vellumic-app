@@ -483,7 +483,7 @@ export function EventEditor({
                   </DialogPrimitive.Close>
                 </div>
 
-                <div className="scroll-slim min-h-0 flex-1 overflow-y-auto px-5 pb-4 pt-4">
+                <div className="scroll-slim min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-4 pt-4">
                   {/* title + notes */}
                   <input
                     id="ed-title"

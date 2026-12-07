@@ -154,7 +154,8 @@ body {
 }
 
 /* Calendar items are held and dragged on touch screens: no text selection or callout menu. */
-[draggable="true"] {
+[draggable="true"],
+[data-touch-drag] {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;

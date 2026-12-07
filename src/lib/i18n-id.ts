@@ -901,4 +901,19 @@ export const ID: Record<string, string> = {
   "Vellumic is not intended for children under 13, and we do not knowingly collect their information. If you believe a child has created an account, please contact us and we will delete it.": "Vellumic tidak ditujukan untuk anak di bawah 13 tahun, dan kami tidak dengan sengaja mengumpulkan informasi mereka. Kalau kamu yakin ada anak yang membuat akun, hubungi kami dan kami akan menghapusnya.",
   "We may update this policy as Vellumic grows. We will change the “Last updated” date above and, for important changes, let you know in the app.": "Kami bisa memperbarui kebijakan ini seiring berkembangnya Vellumic. Kami akan mengubah tanggal “Terakhir diperbarui” di atas dan, untuk perubahan penting, memberi tahumu di aplikasi.",
   "Questions or requests about your privacy? Email us at:": "Ada pertanyaan atau permintaan soal privasimu? Kirim email ke:",
+
+  // ── Phone navigation ────────────────────────────────────
+  "Menu": "Menu",
+  "Lab": "Lab",
+  "What do you want to add?": "Mau menambahkan apa?",
+  "Mood, a few lines and a photo": "Mood, beberapa baris dan foto",
+  "Something to do, with a time if you like": "Hal yang perlu dikerjakan, bisa dengan jam",
+  "Something you want to remember": "Hal yang ingin kamu ingat",
+  "Something you finished": "Hal yang sudah kamu selesaikan",
+  "Something you learned": "Hal yang kamu pelajari",
+  "Move to another day": "Pindah ke hari lain",
+  "Moved to {date}": "Dipindah ke {date}",
+  "Up to date": "Sudah terbaru",
+  "Refreshing…": "Memuat ulang…",
+  "Pull to refresh": "Tarik untuk memuat ulang",
 };

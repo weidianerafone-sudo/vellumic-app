@@ -134,9 +134,9 @@ function Settings({ store }: { store: VellumicStore }) {
   }, []);
 
   return (
-    <div id="settings-scroll" className="scroll-slim h-full overflow-y-auto">
+    <div id="settings-scroll" className="scroll-slim h-full overflow-y-auto overflow-x-hidden">
       <PageHeader title={t("Settings")} subtitle={t("Your account, preferences, connections and data.")} />
-      <div className="mx-auto grid max-w-6xl gap-6 px-4 py-6 md:px-8 lg:grid-cols-[220px_1fr]">
+      <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 md:px-8 lg:grid-cols-[220px_minmax(0,1fr)]">
         {/* Section menu */}
         <nav aria-label={t("Settings sections")} className="lg:sticky lg:top-6 lg:self-start">
           <ul className="scrollbar-hide -mx-4 flex gap-1 overflow-x-auto px-4 lg:mx-0 lg:flex-col lg:px-0">
