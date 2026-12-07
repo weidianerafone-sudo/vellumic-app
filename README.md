@@ -16,6 +16,7 @@ A calm personal workspace: an interactive **calendar** for tasks and daily logs,
 - Search across titles, notes and tags of tasks, logs, journal and archive
 - Error reports from the browser go to the `client_errors` table (no journal content)
 - **Life Lab** (`/lab`): patterns in your own tasks, moods and journal (calculated in the browser), 7/14/21-day experiments with honest results and shareable images, and a personal rulebook with gentle nudges
+- **Guide** (`/guide`): how to use every page, with steps, tips, a search box and FAQ (English and Indonesian)
 - Public landing page at `/welcome`
 
 Live: https://vellumic-app.vercel.app
@@ -47,7 +48,7 @@ Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm test` (unit tests), `n
 ## Project layout
 
 ```
-src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, lab, reminders, search, settings
+src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, lab, reminders, search, guide, settings
 src/app/welcome/      public landing page
 src/app/login/        sign in / create account / forgot password
 src/app/reset-password/  choose a new password from the email link

@@ -125,6 +125,10 @@ export function GetStarted({ store }: { store: VellumicStore }) {
               ? t("You've tried everything. This card can go now.")
               : t("{done} of {total} done · takes about two minutes", { done: doneCount, total: steps.length })}
           </p>
+          <Link href="/guide" className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-brand hover:underline">
+            {t("New here? Read the 5-minute guide")}
+            <ArrowRight className="size-3.5" />
+          </Link>
         </div>
         <button
           type="button"

@@ -10,6 +10,7 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  CircleHelp,
   FlaskConical,
   House,
   LogOut,
@@ -34,6 +35,7 @@ const NAV: NavItem[] = [
   { href: "/lab", label: "Lab", icon: FlaskConical },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/search", label: "Search", icon: Search },
+  { href: "/guide", label: "Guide", icon: CircleHelp },
 ];
 
 /** Ctrl+K / Cmd+K opens Search from anywhere. */

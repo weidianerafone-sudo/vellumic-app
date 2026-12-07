@@ -9,6 +9,7 @@ import {
   BookOpen,
   CalendarDays,
   ChartColumn,
+  CircleHelp,
   FlaskConical,
   FolderKanban,
   House,
@@ -88,7 +89,7 @@ export function MobileTabBar() {
   const isActive = useIsActive();
   const { t } = useT();
   const [sheet, setSheet] = useState<"create" | "menu" | null>(null);
-  const menuActive = MENU.some((m) => isActive(m.href));
+  const menuActive = MENU.some((m) => isActive(m.href)) || isActive("/guide");
   const close = () => setSheet(null);
 
   return (
@@ -232,6 +233,24 @@ function MenuSheet({ open, onClose, isActive }: { open: boolean; onClose: () => 
             <span className="block truncate text-xs text-muted">{user?.email ?? "…"}</span>
           </span>
           <span className="text-xs font-semibold text-muted">{t("Profile")}</span>
+        </Link>
+
+        <Link
+          href="/guide"
+          onClick={onClose}
+          aria-current={isActive("/guide") ? "page" : undefined}
+          className={cn(
+            "flex items-center gap-3 rounded-2xl border p-3 transition-colors active:bg-brand-soft",
+            isActive("/guide") ? "border-brand bg-brand-soft" : "border-line",
+          )}
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand text-on-brand">
+            <CircleHelp className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-bold">{t("How to use Vellumic")}</span>
+            <span className="block truncate text-xs text-muted">{t("A short guide to every page")}</span>
+          </span>
         </Link>
 
         <div className="grid grid-cols-3 gap-2">

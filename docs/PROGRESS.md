@@ -32,5 +32,11 @@ English + Indonesian, lab tables included in "Delete all data".
 Database: `supabase/migrations/20261207100000_vellumic_life_lab.sql` (`lab_experiments`, `lab_rules`, owner-only RLS) – applied.
 Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 
+## 2026-12-07 · Guide
+
+- New page `/guide` (rail icon on desktop, "How to use Vellumic" in the phone Menu, link in the Get started card).
+- "Vellumic in one minute", the daily routine, a "Which page do I need?" list, one part per page (what it is for, when to use it, steps, tips, open button), phone gestures, and FAQ.
+- Search box filters the guide; text lives in `src/components/guide/guide-content.ts` and is translated in `i18n-id.ts`.
+
 ### Ideas not built yet
 - **Bab Hidupku** (life chapters) and **Kalender Bayangan** (shadow calendar) – see the proposal in the chat.
