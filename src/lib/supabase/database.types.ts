@@ -108,6 +108,92 @@ export type Database = {
         };
         Relationships: [];
       };
+      lab_experiments: {
+        Row: {
+          archive_item_id: string | null;
+          created_at: string;
+          days: number;
+          ended_on: string | null;
+          id: string;
+          metric: string;
+          source: string | null;
+          start_date: string;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          archive_item_id?: string | null;
+          created_at?: string;
+          days: number;
+          ended_on?: string | null;
+          id?: string;
+          metric: string;
+          source?: string | null;
+          start_date: string;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          archive_item_id?: string | null;
+          created_at?: string;
+          days?: number;
+          ended_on?: string | null;
+          id?: string;
+          metric?: string;
+          source?: string | null;
+          start_date?: string;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lab_experiments_archive_item_id_fkey";
+            columns: ["archive_item_id"];
+            isOneToOne: false;
+            referencedRelation: "archive_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lab_rules: {
+        Row: {
+          active: boolean;
+          created_at: string;
+          id: string;
+          kind: string;
+          note: string;
+          updated_at: string;
+          user_id: string;
+          value: number;
+        };
+        Insert: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          kind: string;
+          note: string;
+          updated_at?: string;
+          user_id?: string;
+          value: number;
+        };
+        Update: {
+          active?: boolean;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          note?: string;
+          updated_at?: string;
+          user_id?: string;
+          value?: number;
+        };
+        Relationships: [];
+      };
       log_entries: {
         Row: {
           category: Category;
