@@ -32,6 +32,7 @@ import { downloadIcs } from "@/lib/ics";
 import { useInstall } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { PageHeader, PageSkeleton, btnPrimary, btnSecondary } from "@/components/shell/ui";
+import { CalendarFeed } from "./CalendarFeed";
 import { ThemePicker } from "@/components/shell/ThemeControls";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { PasswordField } from "@/components/account/PasswordField";
@@ -561,6 +562,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
           statusLabel={t("On")}
         />
       </div>
+      <CalendarFeed userId={store.user.id} />
     </Section>
   );
 }

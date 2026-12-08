@@ -63,3 +63,9 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
   2. Supabase → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (= `mailto:your@email`).
   3. Vercel → Settings → Environment Variables and `.env.local`: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the same public key). Redeploy.
   4. iPhone/iPad: iOS 16.4+, and Vellumic must be added to the Home Screen and opened from there.
+
+### 3. Calendar subscription link — done
+- Settings → Connections → "Calendar subscription link": make the link, copy it, make a new one (old stops working), turn it off, plus steps for Google Calendar and Apple Calendar.
+- URL: `/api/calendar/<token>.ics` (no sign-in, `Cache-Control: private, no-store`). Items from a year back to a year ahead.
+- Table `calendar_feeds` keeps only a SHA-256 hash of the token. `calendar_feed(token)` (SECURITY DEFINER, callable by anon) returns only the token owner's tasks, logs and archive items — checked with SQL: owner gets all 218 of their items, a wrong token gets 0, nobody else's rows leak. No service role key is used.
+- The plain link is shown only on the device that made it (kept in that browser); other devices see "on" and can make a new link.

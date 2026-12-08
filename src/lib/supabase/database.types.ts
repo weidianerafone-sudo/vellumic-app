@@ -56,6 +56,12 @@ export type Database = {
         };
         Relationships: [];
       };
+      calendar_feeds: {
+        Row: { user_id: string; token_hash: string; created_at: string; last_used_at: string | null };
+        Insert: { user_id?: string; token_hash: string; created_at?: string; last_used_at?: string | null };
+        Update: { user_id?: string; token_hash?: string; created_at?: string; last_used_at?: string | null };
+        Relationships: [];
+      };
       client_errors: {
         Row: {
           created_at: string;
@@ -390,6 +396,23 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      create_calendar_feed: { Args: Record<PropertyKey, never>; Returns: string };
+      calendar_feed: {
+        Args: { p_token: string };
+        Returns: {
+          id: string;
+          kind: string;
+          title: string;
+          date: string;
+          time: string | null;
+          end_time: string | null;
+          notes: string | null;
+          category: string;
+          done: boolean;
+          tags: string[];
+          subtasks: Json;
+        }[];
+      };
       save_push_subscription: {
         Args: {
           p_endpoint: string;
