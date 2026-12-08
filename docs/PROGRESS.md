@@ -116,3 +116,13 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - **Database enforcement** (migrations `20261208140000_vellumic_mfa_enforce.sql`, `20261208141000_vellumic_mfa_functions.sql`): a RESTRICTIVE policy on every user table and on the `attachments` storage bucket, plus checks inside `create_calendar_feed`, `save_push_subscription`, `delete_my_account`. Users who turned 2FA on get nothing back from a session without the code. Tested with rollback-only SQL (aal1 → 0 rows / blocked, aal2 → allowed, no 2FA → unchanged).
 - TOTP is on by default in Supabase projects; if enrol fails with "disabled", switch on *Authentication → Multi-Factor → TOTP* in the Supabase dashboard.
 - Can't be tested end-to-end without a real account + phone; UI was tested with a fake client in a temporary page (desktop/mobile, EN/ID, light/dark).
+
+### 13. Calendar settings — done
+- Settings → **Calendar** (saved on this device, `src/lib/cal-prefs.ts`, UI in `src/components/settings/CalendarPrefs.tsx`):
+  - **Week starts on**: Automatic / Monday / Sunday. Used by the calendar month & week views, date pickers, mini calendar, Today & Journal week strips, habit grid, Insights heatmap and weekday chart.
+  - **Time format**: Automatic / 24-hour / 12-hour. Applied to every shown time: event pills, ranges, time grid hours, the "now" line, time picker, reminders, "saved at".
+  - **Time zone**: Automatic (device) or any zone. Decides "today", the "now" line and in-app reminder timing, and is sent with the push subscription so closed-app reminders follow it. Saved times stay as typed (wall-clock times).
+- "Automatic" follows the device's regional settings (CLDR data: an Indonesian device starts the week on Sunday and uses 24-hour; an en-US device uses 12-hour). On the server everything renders as Sunday / 24-hour.
+- Every screen re-renders right away when a setting changes (`useT()` also listens to these preferences).
+- Tests: `src/lib/cal-prefs.test.ts` (cleaning, region defaults, 12/24h formatting, zone wall-clock, week math, rotated weekday names).
+- Not changed: the text of closed-app push notifications is written by the server and still uses 24-hour times.

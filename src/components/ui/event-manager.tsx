@@ -12,6 +12,7 @@ import { SmartTaskInput, smartToNewEvent, type SmartTask } from "@/components/ui
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { endOf } from "@/lib/time";
+import { fmtClock, fmtHour, zonedNow } from "@/lib/cal-prefs";
 import {
   CalendarArrowDown,
   CalendarArrowRight,
@@ -40,6 +41,7 @@ import {
   toKey,
   weekdays,
   type DateKey,
+  weekStartOf,
 } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
 import { usePeriodShortcuts } from "@/lib/shortcuts";
@@ -144,7 +146,7 @@ function durationLabel(e: CalEvent, t: T) {
   const mins = en - s;
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return `${e.time} – ${fromMin(en)} · ${h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`}`;
+  return `${fmtClock(e.time)} – ${fmtClock(fromMin(en))} · ${h ? `${h}h${m ? ` ${m}m` : ""}` : `${m}m`}`;
 }
 
 /** Side-by-side columns for overlapping timed events in one day. */
@@ -174,9 +176,7 @@ function layoutDay(events: CalEvent[]) {
   return out;
 }
 
-function startOfWeek(d: Date) {
-  return addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -d.getDay());
-}
+const startOfWeek = (d: Date) => weekStartOf(d);
 
 function readDraggedId(ev: DragEvent) {
   return ev.dataTransfer.getData("text/vellumic-event") || ev.dataTransfer.getData("text/plain");
@@ -486,7 +486,7 @@ export function EventManager(p: EventManagerProps) {
             className="flex items-center gap-1.5 truncate rounded-lg px-2.5 py-1.5 text-xs font-bold text-white shadow-[0_16px_32px_-8px_rgb(0_0_0/0.45)] ring-2 ring-white/70"
             style={{ backgroundColor: categoryColor(ghost.e.category) }}
           >
-            {ghost.e.time && <span className="opacity-80 tabular-nums">{ghost.e.time}</span>}
+            {ghost.e.time && <span className="opacity-80 tabular-nums">{fmtClock(ghost.e.time)}</span>}
             <span className="truncate">{ghost.e.title}</span>
           </div>
         </div>
@@ -893,8 +893,8 @@ function EventChip({ e, shared, className }: { e: CalEvent; shared: Shared; clas
       {Icon && <Icon className="size-3 shrink-0" strokeWidth={2.5} />}
       {e.time && (
         <span className="shrink-0 font-medium tabular-nums opacity-80">
-          {e.time}
-          <span className="hidden 2xl:inline">–{endOf(e)}</span>
+          {fmtClock(e.time)}
+          <span className="hidden 2xl:inline">–{fmtClock(endOf(e))}</span>
         </span>
       )}
       <span className={cn("truncate", e.done && "line-through")}>{e.title}</span>
@@ -1101,7 +1101,7 @@ function TimeGridView({
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const { t, locale } = useT();
-  const [nowMin, setNowMin] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  const [nowMin, setNowMin] = useState(() => zonedNow().getHours() * 60 + zonedNow().getMinutes());
   // Ghost slot that follows the mouse in empty space: "click to add at 10:30".
   const [ghost, setGhost] = useState<{ key: DateKey; min: number } | null>(null);
   const slotAt = (ev: React.MouseEvent) => {
@@ -1112,7 +1112,7 @@ function TimeGridView({
   useEffect(() => {
     // Start scrolled to 7:00.
     scroller.current?.scrollTo({ top: HOUR_PX * 7 - 8 });
-    const id = setInterval(() => setNowMin(new Date().getHours() * 60 + new Date().getMinutes()), 60_000);
+    const id = setInterval(() => setNowMin(zonedNow().getHours() * 60 + zonedNow().getMinutes()), 60_000);
     return () => clearInterval(id);
   }, []);
 
@@ -1197,7 +1197,7 @@ function TimeGridView({
               className="absolute right-3 -translate-y-1/2 text-[11px] font-medium tabular-nums text-muted"
               style={{ top: h * HOUR_PX }}
             >
-              {h === 0 ? "" : `${pad(h)}:00`}
+              {h === 0 ? "" : fmtHour(h)}
             </span>
           ))}
           {keys.includes(todayKey) && (
@@ -1205,7 +1205,7 @@ function TimeGridView({
               className="absolute right-1.5 z-20 -translate-y-1/2 rounded-full bg-[var(--ev-health-solid)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white"
               style={{ top: (nowMin / 60) * HOUR_PX }}
             >
-              {fromMin(nowMin)}
+              {fmtClock(fromMin(nowMin))}
             </span>
           )}
         </div>
@@ -1236,7 +1236,7 @@ function TimeGridView({
                   className="pointer-events-none absolute inset-x-1 z-[5] flex items-start rounded-xl border-2 border-dashed border-brand/40 bg-brand-soft/70 px-2 py-1 text-[11px] font-semibold text-ink/70"
                   style={{ top: (ghost.min / 60) * HOUR_PX + 2, height: HOUR_PX / 2 + HOUR_PX / 2 - 4 }}
                 >
-                  + {fromMin(ghost.min)}
+                  + {fmtClock(fromMin(ghost.min))}
                 </div>
               )}
               {Array.from({ length: 24 }, (_, h) => (
@@ -1252,7 +1252,7 @@ function TimeGridView({
                 const [s, en] = span(e);
                 const Icon = e.done ? Check : KIND_ICON[e.kind];
                 const short = en - s < 45;
-                const range = `${e.time} – ${fromMin(en)}`;
+                const range = `${fmtClock(e.time)} – ${fmtClock(fromMin(en))}`;
                 return (
                   <button
                     key={e.id}
@@ -1501,7 +1501,7 @@ function DaySummary({
       <div className="mt-3 rounded-2xl bg-panel px-4 py-3 text-sm">
         <span className="text-muted">{t("Longest free time")} </span>
         <span className="font-semibold tabular-nums">
-          {free >= 30 ? `${fromMin(best[0])} – ${fromMin(best[1])} (${fmtDuration(free)})` : t("none between 08:00 and 20:00")}
+          {free >= 30 ? `${fmtClock(fromMin(best[0]))} – ${fmtClock(fromMin(best[1]))} (${fmtDuration(free)})` : t("none between 08:00 and 20:00")}
         </span>
       </div>
 
@@ -1541,7 +1541,7 @@ function DaySummary({
                   <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: categoryColor(e.category) }} />
                 )}
                 <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", e.done && "text-muted line-through")}>{e.title}</span>
-                <span className="shrink-0 text-[11px] tabular-nums text-muted">{e.time ? `${e.time}–${endOf(e)}` : t("All day")}</span>
+                <span className="shrink-0 text-[11px] tabular-nums text-muted">{e.time ? `${fmtClock(e.time)}–${fmtClock(endOf(e))}` : t("All day")}</span>
               </div>
             </li>
           ))}

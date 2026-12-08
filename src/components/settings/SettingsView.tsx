@@ -40,6 +40,7 @@ import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { PasswordField } from "@/components/account/PasswordField";
 import { CodeField } from "@/components/account/CodeField";
 import { TwoFactorControl } from "./TwoFactor";
+import { ClockControl, TimeZoneControl, WeekStartControl } from "./CalendarPrefs";
 import { isFullCode, verifyCode } from "@/lib/mfa";
 
 export function SettingsView() {
@@ -52,6 +53,7 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "security", label: "Sign-in & security", icon: KeyRound },
   { id: "preferences", label: "Preferences", icon: Palette },
+  { id: "calendar", label: "Calendar", icon: CalendarDays },
   { id: "tags", label: "Tags", icon: Tag },
   { id: "connections", label: "Connections", icon: Plug },
   { id: "data", label: "Your data", icon: Database },
@@ -175,6 +177,17 @@ function Settings({ store }: { store: VellumicStore }) {
           <ProfileSection store={store} t={t} />
           <SecuritySection store={store} t={t} />
           <PreferencesSection t={t} />
+          <Section id="calendar" icon={CalendarDays} title={t("Calendar")} description={t("How weeks, times and \"today\" work. Saved on this device.")}>
+            <Row label={t("Week starts on")} hint={t("Used by the calendar, date pickers, week strips, habits and charts.")}>
+              <WeekStartControl />
+            </Row>
+            <Row label={t("Time format")} hint={t("How times are shown everywhere in Vellumic.")}>
+              <ClockControl />
+            </Row>
+            <Row label={t("Time zone")} hint={t("Decides when a new day starts, the “now” line and reminder times. Times you saved stay as you typed them.")}>
+              <TimeZoneControl />
+            </Row>
+          </Section>
           <Section id="tags" icon={Tag} title={t("Tags")} description={t("Add, rename, delete or colour tags. Changes apply to every item.")}>
             <TagsManager />
           </Section>

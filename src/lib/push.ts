@@ -5,6 +5,7 @@
  * The browser gives us a push address; we save it (with this browser's reminder settings)
  * through save_push_subscription(). A Supabase cron job sends what is due every minute.
  */
+import { activeZone } from "./cal-prefs";
 import { createClient } from "./supabase/client";
 import type { ReminderSettings } from "./reminders";
 import { getLang } from "./i18n-core";
@@ -50,13 +51,8 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
   return (await reg?.pushManager.getSubscription()) ?? null;
 }
 
-const tz = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-};
+/** The app's time zone (Settings → Calendar), so closed-app reminders arrive at the right hour. */
+const tz = () => activeZone();
 
 async function save(sub: PushSubscription, s: ReminderSettings) {
   const json = sub.toJSON();

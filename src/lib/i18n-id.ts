@@ -1491,4 +1491,18 @@ export const ID: Record<string, string> = {
   "Too many tries. Please wait a minute and try again.": "Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.",
   "Two-step sign-in isn't switched on for this app yet.": "Masuk dua langkah belum diaktifkan untuk aplikasi ini.",
   "Two-step sign-in is not turned on.": "Masuk dua langkah belum aktif.",
+  // Calendar settings
+  "Week starts on": "Minggu dimulai pada",
+  "Automatic": "Otomatis",
+  "Time format": "Format jam",
+  "24-hour": "24 jam",
+  "12-hour": "12 jam",
+  "Other": "Lainnya",
+  "Time zone": "Zona waktu",
+  "Automatic — {zone}": "Otomatis — {zone}",
+  "Now: {time}, {day}": "Sekarang: {time}, {day}",
+  "How weeks, times and \"today\" work. Saved on this device.": "Cara minggu, jam, dan \"hari ini\" bekerja. Disimpan di perangkat ini.",
+  "Used by the calendar, date pickers, week strips, habits and charts.": "Dipakai di kalender, pemilih tanggal, baris minggu, kebiasaan, dan grafik.",
+  "How times are shown everywhere in Vellumic.": "Cara jam ditampilkan di seluruh Vellumic.",
+  "Decides when a new day starts, the “now” line and reminder times. Times you saved stay as you typed them.": "Menentukan kapan hari baru dimulai, garis “sekarang”, dan waktu pengingat. Jam yang sudah kamu simpan tetap seperti yang kamu ketik.",
 };

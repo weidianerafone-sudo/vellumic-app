@@ -24,7 +24,7 @@ import {
   Repeat2,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
+import { addDays, dayOfWeek, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
 import { HabitsInsight } from "@/components/goals/HabitParts";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
@@ -445,7 +445,7 @@ function WeeklyTasks({ store }: { store: VellumicStore }) {
 
 function WeekdayPattern({ events }: { events: CalEvent[] }) {
   const { t, locale } = useT();
-  const counts = weekdays("short").map((_, i) => events.filter((e) => fromKey(e.date).getDay() === i).length);
+  const counts = weekdays("short").map((_, i) => events.filter((e) => dayOfWeek(fromKey(e.date)) === i).length);
   if (!counts.some(Boolean)) return <EmptyChart>Nothing recorded in this period.</EmptyChart>;
   const best = counts.indexOf(Math.max(...counts));
   return (

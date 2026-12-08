@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Flame, Repeat2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
+import { weekStart as currentWeekStart } from "@/lib/cal-prefs";
 import { bestStreak, doneInLast, gridWeeks, habitStreak, ticksOn, type Habit, type HabitChecks } from "@/lib/habits";
 import { useGoals } from "@/lib/goals-store";
 import { useT } from "@/lib/i18n";
@@ -82,7 +83,7 @@ export function HabitGrid({
   checks,
   todayKey,
   weeks = 17,
-  weekStart = 1,
+  weekStart = currentWeekStart(),
 }: {
   habits: Habit[];
   checks: HabitChecks;

@@ -21,12 +21,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { addDays, formatLongDay, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
+import { addDays, formatLongDay, fromKey, toKey, weekStartOf, weekdays, type DateKey } from "@/lib/dates";
 import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { currentStreak, firstNameFromEmail, greeting, hasEntry, isOverdue, lastNDays, promptFor } from "@/lib/stats";
 import { endOf, timeRange, toMin } from "@/lib/time";
+import { fmtHour, zonedNow } from "@/lib/cal-prefs";
 import { DayDetails } from "@/components/dashboard/DayDetails";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { EventMeta } from "@/components/ui/event-meta";
@@ -47,7 +48,7 @@ const shortDay = (key: string) =>
   fromKey(key).toLocaleDateString(currentLocale(), { weekday: "short", month: "short", day: "numeric" });
 
 function nowTime() {
-  const d = new Date();
+  const d = zonedNow();
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
@@ -371,7 +372,7 @@ function WeekStrip({
 }) {
   const { t } = useT();
   const sel = fromKey(dayKey);
-  const start = addDays(sel, -sel.getDay());
+  const start = weekStartOf(sel);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const busy = new Set(events.map((e) => e.date));
 
@@ -442,10 +443,10 @@ function Timeline({
   const timed = events.filter((e) => e.time);
   const allDay = events.filter((e) => !e.time);
   const nowRef = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
+  const [now, setNow] = useState(() => zonedNow().getHours() * 60 + zonedNow().getMinutes());
 
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date().getHours() * 60 + new Date().getMinutes()), 60_000);
+    const id = setInterval(() => setNow(zonedNow().getHours() * 60 + zonedNow().getMinutes()), 60_000);
     return () => clearInterval(id);
   }, []);
 
@@ -471,7 +472,7 @@ function Timeline({
           return (
             <li key={h} className="relative flex min-h-12 gap-3 border-t border-dashed border-line py-1.5">
               <span className="w-12 shrink-0 pt-1 text-right text-[11px] font-medium tabular-nums text-muted">
-                {String(h).padStart(2, "0")}:00
+                {fmtHour(h)}
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 {showNow && (

@@ -25,6 +25,7 @@ import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { CATEGORIES, categoryColor, categoryOf, type CalEvent, type CategoryId } from "@/lib/mock-data";
 import { currentStreak, hasEntry, lastNDays } from "@/lib/stats";
 import { endOf, fromMin, timeRange, toMin } from "@/lib/time";
+import { zonedNow } from "@/lib/cal-prefs";
 import {
   askNotificationPermission,
   notificationPermission,
@@ -73,7 +74,7 @@ function relativeTime(e: CalEvent, nowMin: number, t: T) {
 }
 
 function minutesNow() {
-  const d = new Date();
+  const d = zonedNow();
   return d.getHours() * 60 + d.getMinutes();
 }
 

@@ -19,7 +19,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { fromKey, weekdays, type DateKey } from "@/lib/dates";
+import { fromKey, weekdayNames, type DateKey } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { useLab, type LabStore } from "@/lib/lab-store";
@@ -269,7 +269,7 @@ function findingText(f: Finding, t: T): { text: string; a: string; b: string } {
         b: t("{n} or fewer", { n: p }),
       };
     case "best-weekday": {
-      const day = weekdays("short")[Number(p)] ?? p;
+      const day = weekdayNames("short")[Number(p)] ?? p;
       const long = new Date(2023, 0, 1 + Number(p)).toLocaleDateString(currentLocale(), { weekday: "long" });
       return { text: t("You tend to finish more of your tasks on {day}.", { day: long }), a: day, b: t("Other days") };
     }

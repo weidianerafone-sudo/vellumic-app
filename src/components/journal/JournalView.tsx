@@ -43,6 +43,7 @@ import {
   toKey,
   weekdays,
   type DateKey,
+  weekStartOf,
 } from "@/lib/dates";
 import { currentLocale, useT } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
@@ -57,6 +58,7 @@ import {
   wordCount,
 } from "@/lib/stats";
 import { timeRange } from "@/lib/time";
+import { activeZone, uses12h } from "@/lib/cal-prefs";
 import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Card, PageSkeleton } from "@/components/shell/ui";
@@ -228,7 +230,7 @@ function WeekStrip({
   onPick: (k: DateKey) => void;
 }) {
   const sel = fromKey(dateKey);
-  const start = addDays(sel, -sel.getDay());
+  const start = weekStartOf(sel);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
   const { t, locale } = useT();
   return (
@@ -356,7 +358,7 @@ function JournalEditor({
     setStatus("saving");
     const ok = await onSave(dateKey, value);
     setStatus(ok ? "saved" : "error");
-    if (ok) setSavedAt(new Date().toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" }));
+    if (ok) setSavedAt(new Date().toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit", hour12: uses12h(), timeZone: activeZone() }));
   }, [dateKey, onSave]);
 
   // Save anything still waiting when switching days, leaving the page or hiding the tab.

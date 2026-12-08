@@ -10,6 +10,7 @@
  */
 import { useCallback, useSyncExternalStore } from "react";
 import { getLang, localeOf, subscribeLang, translate, type Lang, type T } from "./i18n-core";
+import { calPrefsVersion, subscribeCalPrefs } from "./cal-prefs";
 
 export { LANGS, currentLocale, getLang, localeOf, setLang, translate } from "./i18n-core";
 export type { Lang, T } from "./i18n-core";
@@ -22,7 +23,10 @@ export function useLang(): Lang {
 /** `const { t, lang, locale } = useT()`, re-renders when the language changes. */
 export function useT() {
   const lang = useLang();
-  const t = useCallback<T>((text, vars) => translate(lang, text, vars), [lang]);
+  // Calendar preferences (week start, clock, time zone) also re-render every screen that shows text.
+  const prefs = useSyncExternalStore(subscribeCalPrefs, calPrefsVersion, () => 0);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a new t() when preferences change makes memoised views redraw
+  const t = useCallback<T>((text, vars) => translate(lang, text, vars), [lang, prefs]);
   return { t, lang, locale: localeOf(lang) };
 }
 

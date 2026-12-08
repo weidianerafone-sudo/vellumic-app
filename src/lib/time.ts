@@ -1,4 +1,5 @@
 import type { CalEvent } from "./mock-data";
+import { fmtClock } from "./cal-prefs";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 export const toMin = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -11,7 +12,7 @@ export function endOf(e: Pick<CalEvent, "time" | "endTime" | "kind">): string | 
   return fromMin(Math.min(toMin(e.time) + (e.kind === "log" ? 30 : 60), 23 * 60 + 59));
 }
 
-/** "09:00 – 10:30", or "" for all-day items. */
+/** "09:00 – 10:30" (or "9:00 AM – 10:30 AM" with a 12-hour clock), or "" for all-day items. */
 export function timeRange(e: Pick<CalEvent, "time" | "endTime" | "kind">): string {
-  return e.time ? `${e.time} – ${endOf(e)}` : "";
+  return e.time ? `${fmtClock(e.time)} – ${fmtClock(endOf(e))}` : "";
 }

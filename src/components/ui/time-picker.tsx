@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Clock, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useT } from "@/lib/i18n";
+import { fmtClock } from "@/lib/cal-prefs";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -76,7 +77,7 @@ export function TimePicker({
         >
           <Clock className="size-4 shrink-0 text-muted" />
           <span className={cn("min-w-0 flex-1 truncate tabular-nums", value ? "font-semibold" : "text-muted")}>
-            {value || placeholder || t("Pick a time")}
+            {value ? fmtClock(value) : placeholder || t("Pick a time")}
           </span>
           <ChevronDown className="size-4 shrink-0 text-muted" />
         </button>
@@ -118,7 +119,7 @@ export function TimePicker({
                   time.endsWith(":00") && !sel && "font-semibold",
                 )}
               >
-                <span>{time}</span>
+                <span>{fmtClock(time)}</span>
                 {after && <span className={cn("text-xs", sel ? "opacity-80" : "text-muted")}>{duration(after, time)}</span>}
               </button>
             );

@@ -1,5 +1,5 @@
 /** Small calculations shared by Today, Journal and Insights. */
-import { addDays, fromKey, toKey, type DateKey } from "./dates";
+import { addDays, fromKey, toKey, weekStartOf, type DateKey } from "./dates";
 import type { CalEvent, CategoryId, JournalEntry } from "./mock-data";
 
 export const hasEntry = (j?: JournalEntry) => !!(j && (j.excerpt?.trim() || j.mood || j.imagePath));
@@ -35,9 +35,8 @@ export function lastNDays(todayKey: DateKey, n: number): DateKey[] {
   return Array.from({ length: n }, (_, i) => toKey(addDays(today, i - n + 1)));
 }
 
-export function startOfWeek(d: Date): Date {
-  return addDays(d, -d.getDay());
-}
+/** First day of d's week (Monday or Sunday, per the calendar setting). */
+export const startOfWeek = (d: Date): Date => weekStartOf(d);
 
 export const isOverdue = (e: CalEvent, todayKey: DateKey) =>
   e.kind === "tasks" && !e.done && e.date < todayKey;
