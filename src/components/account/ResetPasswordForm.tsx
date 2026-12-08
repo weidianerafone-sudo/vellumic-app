@@ -49,7 +49,7 @@ export function ResetPasswordForm() {
         <Image src="/vellumic-mark.svg" unoptimized alt="Vellumic" width={48} height={48} className="mx-auto mb-5 rounded-[28%]" />
         {done ? (
           <div className="text-center">
-            <CheckCircle2 className="mx-auto mb-3 size-10 text-[var(--ev-personal)]" />
+            <CheckCircle2 className="mx-auto mb-3 size-10 text-[var(--ev-personal-ink)]" />
             <h1 className="text-xl font-extrabold tracking-tight">{t("Password changed")}</h1>
             <p className="mt-2 text-sm text-muted">{t("Use your new password next time you sign in.")}</p>
             <Link
@@ -68,7 +68,7 @@ export function ResetPasswordForm() {
             <PasswordField label={t("New password")} value={password} onChange={setPassword} meter autoFocus />
             <PasswordField label={t("Repeat new password")} value={confirm} onChange={setConfirm} />
             {error && (
-              <p role="alert" className="text-sm font-medium text-[var(--ev-health)]">
+              <p role="alert" className="text-sm font-medium text-[var(--ev-health-ink)]">
                 {error}
               </p>
             )}

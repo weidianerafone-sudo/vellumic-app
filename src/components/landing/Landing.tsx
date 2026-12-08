@@ -134,7 +134,7 @@ export function Landing() {
           />
           <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-14 text-center sm:px-6 md:pt-20">
             <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3.5 py-1.5 text-xs font-bold text-muted shadow-sm">
-              <Sparkles className="size-3.5 text-[var(--ev-study)]" />
+              <Sparkles className="size-3.5 text-[var(--ev-study-ink)]" />
               {t("Free · private · works on every device")}
             </span>
             <h1 className="mx-auto mt-6 max-w-3xl text-balance text-[40px] font-extrabold leading-[1.05] tracking-tight sm:text-[56px] md:text-[64px]">
@@ -463,7 +463,7 @@ function LabPreview() {
           </div>
           <div className="mt-3 h-1.5 rounded-full bg-brand" />
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-[var(--ev-study)] px-3 py-1 text-xs font-bold text-white">{t("Seems to help")}</span>
+            <span className="rounded-full bg-[var(--ev-study-solid)] px-3 py-1 text-xs font-bold text-white">{t("Seems to help")}</span>
             <span className="text-xs text-muted">{t("{d} mood points vs {what}", { d: "+0.8", what: t("Days you skipped").toLowerCase() })}</span>
           </div>
         </div>
@@ -537,7 +537,7 @@ function HeroPreview() {
             {/* task with checklist */}
             <Panel>
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-[var(--ev-health)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--ev-health)]">
+                <span className="rounded-full bg-[var(--ev-health)]/15 px-2 py-0.5 text-[10px] font-bold text-[var(--ev-health-ink)]">
                   <Flag className="mr-1 inline size-3" />
                   {t("High")}
                 </span>
@@ -570,7 +570,7 @@ function HeroPreview() {
               <p className="mt-3 line-clamp-2 text-xs text-muted">
                 {t("Shipped the first draft and went for a long walk. A good, quiet day.")}
               </p>
-              <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ev-study)]">
+              <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--ev-study-ink)]">
                 <Star className="size-3 fill-current" /> {t("7-day streak")}
               </p>
             </Panel>

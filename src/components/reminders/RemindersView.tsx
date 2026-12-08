@@ -147,7 +147,7 @@ export function RemindersScreen({ store }: { store: VellumicStore }) {
           {overdue.length > 0 && (
             <Section icon={AlarmClock} title={t("Overdue")} count={overdue.length} tone="alert">
               {overdue.map((x) => (
-                <Row key={x.id} t={x} store={store} meta={<span className="font-semibold text-[var(--ev-health)]">{relativeDay(x.date, todayKey, t)}</span>}>
+                <Row key={x.id} t={x} store={store} meta={<span className="font-semibold text-[var(--ev-health-ink)]">{relativeDay(x.date, todayKey, t)}</span>}>
                   <ActionButton onClick={() => moveTo(x.id, todayKey)} label={t("Move to today")} icon={MoveRight}>
                     {t("Today")}
                   </ActionButton>
@@ -252,7 +252,7 @@ function Tile({
     <div
       className={cn(
         "rounded-3xl border p-4",
-        tone === "alert" ? "border-transparent bg-[var(--ev-health)] text-white" : "border-line bg-surface",
+        tone === "alert" ? "border-transparent bg-[var(--ev-health-solid)] text-white" : "border-line bg-surface",
       )}
     >
       <div className={cn("mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider", tone ? "text-white/85" : "text-muted")}>
@@ -285,7 +285,7 @@ function Section({
         <span
           className={cn(
             "grid size-8 place-items-center rounded-lg",
-            tone === "alert" ? "bg-[var(--ev-health)] text-white" : "bg-brand-soft",
+            tone === "alert" ? "bg-[var(--ev-health-solid)] text-white" : "bg-brand-soft",
           )}
         >
           <Icon className="size-4" />
@@ -334,7 +334,7 @@ function Row({ t: task, store, meta, children }: { t: CalEvent; store: VellumicS
           type="button"
           onClick={() => store.deleteEvent(task.id)}
           aria-label={t("Delete “{name}”", { name: task.title })}
-          className="grid size-8 place-items-center rounded-full text-muted hover:bg-line hover:text-[var(--ev-health)]"
+          className="grid size-8 place-items-center rounded-full text-muted hover:bg-line hover:text-[var(--ev-health-ink)]"
         >
           <X className="size-4" />
         </button>
@@ -582,7 +582,7 @@ function BrowserReminders() {
           )}
 
           {blocked && (
-            <p className="rounded-2xl bg-[color-mix(in_oklab,var(--ev-health)_12%,transparent)] p-3 text-xs font-medium text-[var(--ev-health)]">
+            <p className="rounded-2xl bg-[color-mix(in_oklab,var(--ev-health)_12%,transparent)] p-3 text-xs font-medium text-[var(--ev-health-ink)]">
               {t("Notifications are blocked for this site. Allow them in your browser's site settings, then reload.")}
             </p>
           )}

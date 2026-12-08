@@ -711,7 +711,7 @@ export function EventEditor({
                   )}
 
                   {error && (
-                    <p role="alert" className="mt-4 rounded-xl bg-[color-mix(in_oklab,var(--ev-health)_10%,transparent)] px-3 py-2 text-sm font-medium text-[var(--ev-health)]">
+                    <p role="alert" className="mt-4 rounded-xl bg-[color-mix(in_oklab,var(--ev-health)_10%,transparent)] px-3 py-2 text-sm font-medium text-[var(--ev-health-ink)]">
                       {error}
                     </p>
                   )}
@@ -723,7 +723,7 @@ export function EventEditor({
                     <button
                       type="button"
                       onClick={() => (d.seriesId ? setAskDelete(true) : onDelete("one"))}
-                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--ev-health)] transition-colors hover:bg-[color-mix(in_oklab,var(--ev-health)_10%,transparent)]"
+                      className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-sm font-semibold text-[var(--ev-health-ink)] transition-colors hover:bg-[color-mix(in_oklab,var(--ev-health)_10%,transparent)]"
                     >
                       <Trash2 className="size-4" /> {t("Delete")}
                     </button>
@@ -733,14 +733,14 @@ export function EventEditor({
                       <button
                         type="button"
                         onClick={() => onDelete("one")}
-                        className="h-9 rounded-full bg-[var(--ev-health)] px-3 text-xs font-semibold text-white"
+                        className="h-9 rounded-full bg-[var(--ev-health-solid)] px-3 text-xs font-semibold text-white"
                       >
                         {t("Delete this one")}
                       </button>
                       <button
                         type="button"
                         onClick={() => onDelete("following")}
-                        className="h-9 rounded-full border border-[var(--ev-health)] px-3 text-xs font-semibold text-[var(--ev-health)]"
+                        className="h-9 rounded-full border border-[var(--ev-health)] px-3 text-xs font-semibold text-[var(--ev-health-ink)]"
                       >
                         {t("This and later repeats")}
                       </button>
@@ -757,7 +757,7 @@ export function EventEditor({
                         onClick={() => set("done", !d.done)}
                         className={cn(
                           "inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors sm:px-3.5",
-                          d.done ? "border-transparent bg-[var(--ev-personal)] text-white" : "border-line text-muted hover:text-ink",
+                          d.done ? "border-transparent bg-[var(--ev-personal-solid)] text-white" : "border-line text-muted hover:text-ink",
                         )}
                       >
                         <Check className="size-4" strokeWidth={2.5} />

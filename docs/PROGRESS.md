@@ -41,3 +41,11 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 
 ### Ideas not built yet
 - **Bab Hidupku** (life chapters) and **Kalender Bayangan** (shadow calendar) – see the proposal in the chat.
+
+## 2026-12-08 · Big list (prompt C)
+
+### 1. Tests & audit — done
+- `npm test` (Vitest): `src/lib/core.test.ts` (dates, repeat, time, ics, stats), `src/lib/i18n-coverage.test.ts` (every `t("…")` / `translate(…, "…")` text has an Indonesian translation and keeps its `{placeholders}`), plus the Life Lab tests.
+- `npm run test:e2e` (Playwright, `e2e/`): public pages (sign-in redirect, sign-up check, forgot password, wrong password, language), axe accessibility (WCAG A/AA, serious+critical) and no sideways scroll at 375/768/1280px. Signed-in flows (task + checklist + drag + delete/undo, repeat, journal mood/text/photo, archive, language, change password, wrong password, forgot password, delete-account guard, axe + layout on every page) run when `E2E_EMAIL` / `E2E_PASSWORD` are set. Real account deletion only with `E2E_DELETE_EMAIL` / `E2E_DELETE_PASSWORD`.
+- Fixed from the audit: category colours as text now use readable `--ev-*-ink` tokens, white text sits on `--ev-*-solid`; sign-in "Home" link contrast.
+- **You:** create a test account, then run `E2E_EMAIL=… E2E_PASSWORD=… npm run test:e2e` (the first run needs `npx playwright install chromium`).

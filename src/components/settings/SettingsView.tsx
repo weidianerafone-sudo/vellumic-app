@@ -83,13 +83,13 @@ function Section({
         <span
           className={cn(
             "grid size-9 shrink-0 place-items-center rounded-xl",
-            tone === "danger" ? "bg-[color-mix(in_oklab,var(--ev-health)_14%,transparent)] text-[var(--ev-health)]" : "bg-brand-soft text-brand",
+            tone === "danger" ? "bg-[color-mix(in_oklab,var(--ev-health)_14%,transparent)] text-[var(--ev-health-ink)]" : "bg-brand-soft text-brand",
           )}
         >
           <Icon className="size-[18px]" />
         </span>
         <div className="min-w-0">
-          <h2 className={cn("text-[15px] font-bold", tone === "danger" && "text-[var(--ev-health)]")}>{title}</h2>
+          <h2 className={cn("text-[15px] font-bold", tone === "danger" && "text-[var(--ev-health-ink)]")}>{title}</h2>
           {description && <p className="mt-0.5 text-sm text-muted">{description}</p>}
         </div>
       </header>
@@ -153,7 +153,7 @@ function Settings({ store }: { store: VellumicStore }) {
                   className={cn(
                     "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-semibold transition-colors",
                     active === id ? "bg-brand text-on-brand" : "text-muted hover:bg-panel hover:text-ink",
-                    id === "danger" && active !== id && "text-[var(--ev-health)]/80",
+                    id === "danger" && active !== id && "text-[var(--ev-health-ink)]/80",
                   )}
                 >
                   <Icon className="size-4" />
@@ -319,7 +319,7 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
               {t("Change email")}
             </button>
           </div>
-          {emailState.err && <p role="alert" className="text-sm font-medium text-[var(--ev-health)]">{emailState.err}</p>}
+          {emailState.err && <p role="alert" className="text-sm font-medium text-[var(--ev-health-ink)]">{emailState.err}</p>}
           {emailState.msg && <p aria-live="polite" className="rounded-xl bg-panel px-3 py-2 text-sm">{emailState.msg}</p>}
         </form>
       </Row>
@@ -336,7 +336,7 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
           <PasswordField label={t("New password")} value={pw.next} meter onChange={(v) => setPw((p) => ({ ...p, next: v }))} />
           <PasswordField label={t("Repeat new password")} value={pw.repeat} onChange={(v) => setPw((p) => ({ ...p, repeat: v }))} />
           {pwState.err && (
-            <p role="alert" className="text-sm font-medium text-[var(--ev-health)] sm:col-span-2">
+            <p role="alert" className="text-sm font-medium text-[var(--ev-health-ink)] sm:col-span-2">
               {pwState.err}
             </p>
           )}
@@ -400,7 +400,7 @@ function ConnectionCard({
         <span
           className={cn(
             "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-bold",
-            status === "on" ? "border-[var(--ev-personal)]/40 text-[var(--ev-personal)]" : "border-line text-muted",
+            status === "on" ? "border-[var(--ev-personal)]/40 text-[var(--ev-personal-ink)]" : "border-line text-muted",
           )}
         >
           {status === "on" && <Check className="size-3" strokeWidth={3} />}
@@ -409,7 +409,7 @@ function ConnectionCard({
       </div>
       <p className="font-bold">{name}</p>
       <p className="mb-1 flex items-center gap-1 text-[11px] font-semibold text-muted">
-        <ShieldCheck className="size-3 text-[var(--ev-personal)]" /> {by}
+        <ShieldCheck className="size-3 text-[var(--ev-personal-ink)]" /> {by}
       </p>
       <p className="flex-1 text-sm leading-relaxed text-muted">{description}</p>
       {action && <div className="mt-4">{action}</div>}
@@ -453,7 +453,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
     <Section id="connections" icon={Plug} title={t("Connections")} description={t("Use Vellumic with the apps and devices you already have.")}>
       <div className="grid gap-3 p-5 sm:grid-cols-2 md:p-6 xl:grid-cols-3">
         <ConnectionCard
-          icon={<CalendarDays className="size-5 text-[var(--ev-work)]" />}
+          icon={<CalendarDays className="size-5 text-[var(--ev-work-ink)]" />}
           name="Google Calendar"
           by={t("Calendar file (.ics)")}
           description={t("Download your tasks and logs as a calendar file, then import it into Google Calendar, Apple Calendar or Outlook.")}
@@ -512,7 +512,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
           }
         />
         <ConnectionCard
-          icon={<Globe className="size-5 text-[var(--ev-health)]" />}
+          icon={<Globe className="size-5 text-[var(--ev-health-ink)]" />}
           name={t("Google sign-in")}
           by="Google"
           description={t("Sign in with one tap using your Google account.")}
@@ -527,7 +527,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
           }
         />
         <ConnectionCard
-          icon={<Bell className="size-5 text-[var(--ev-study)]" />}
+          icon={<Bell className="size-5 text-[var(--ev-study-ink)]" />}
           name={t("Reminders")}
           by={t("Browser notifications")}
           description={t("Get a notification before a task starts, while Vellumic is open.")}
@@ -540,7 +540,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
           }
         />
         <ConnectionCard
-          icon={<Sparkles className="size-5 text-[var(--ev-personal)]" />}
+          icon={<Sparkles className="size-5 text-[var(--ev-personal-ink)]" />}
           name="Gemini AI"
           by="Google"
           description={t("Ask questions about your archive and get weekly or monthly reviews.")}
@@ -553,7 +553,7 @@ function ConnectionsSection({ store, t }: { store: VellumicStore; t: T }) {
           }
         />
         <ConnectionCard
-          icon={<ShieldCheck className="size-5 text-[var(--ev-work)]" />}
+          icon={<ShieldCheck className="size-5 text-[var(--ev-work-ink)]" />}
           name={t("Error reports")}
           by={t("Built in")}
           description={t("If something breaks, a short technical report (never your entries) helps fix it quickly.")}
@@ -674,7 +674,7 @@ function ConfirmDelete({
           onConfirm();
           setText("");
         }}
-        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ev-health)] px-5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
+        className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[var(--ev-health-solid)] px-5 text-sm font-semibold text-white transition-opacity disabled:opacity-40"
       >
         {busy ? <LoaderCircle className="size-4 animate-spin" /> : <Trash2 className="size-4" />}
         {label}

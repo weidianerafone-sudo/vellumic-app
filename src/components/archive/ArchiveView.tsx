@@ -472,7 +472,7 @@ function AskPanel({
               <div className="h-3 w-2/3 animate-pulse rounded-full bg-line" />
             </div>
           )}
-          {error && <p className="text-sm font-medium text-[var(--ev-health)]">{error}</p>}
+          {error && <p className="text-sm font-medium text-[var(--ev-health-ink)]">{error}</p>}
           {result && (
             <>
               <p className="text-[14.5px] leading-relaxed">{result.answer}</p>
@@ -538,7 +538,7 @@ function ItemActions({ e, onOpen, onDelete, onPin }: Pick<ItemProps, "e" | "onOp
       <button type="button" onClick={onOpen} aria-label={t("Edit")} title={t("Edit")} className={btn}>
         <Pencil className="size-4" />
       </button>
-      <button type="button" onClick={onDelete} aria-label={t("Delete")} title={t("Delete")} className={cn(btn, "hover:text-[var(--ev-health)]")}>
+      <button type="button" onClick={onDelete} aria-label={t("Delete")} title={t("Delete")} className={cn(btn, "hover:text-[var(--ev-health-ink)]")}>
         <Trash2 className="size-4" />
       </button>
     </div>

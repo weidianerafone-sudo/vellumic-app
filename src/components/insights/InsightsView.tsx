@@ -197,8 +197,8 @@ function DeltaTile({
           <span
             className={cn(
               "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums",
-              up && "bg-[color-mix(in_oklab,var(--ev-personal)_15%,transparent)] text-[var(--ev-personal)]",
-              down && "bg-[color-mix(in_oklab,var(--ev-health)_15%,transparent)] text-[var(--ev-health)]",
+              up && "bg-[color-mix(in_oklab,var(--ev-personal)_15%,transparent)] text-[var(--ev-personal-ink)]",
+              down && "bg-[color-mix(in_oklab,var(--ev-health)_15%,transparent)] text-[var(--ev-health-ink)]",
               !up && !down && "bg-panel text-muted",
             )}
             title={t("Change compared with the previous period")}

@@ -188,7 +188,7 @@ export function DeleteButton({ label, onClick }: { label: string; onClick: () =>
         e.stopPropagation();
         onClick();
       }}
-      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-opacity hover:bg-line/70 hover:text-[var(--ev-health)] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
+      className="grid size-8 shrink-0 place-items-center rounded-lg text-muted transition-opacity hover:bg-line/70 hover:text-[var(--ev-health-ink)] focus-visible:opacity-100 md:opacity-0 md:group-hover:opacity-100"
     >
       <Trash2 className="size-4" />
     </button>

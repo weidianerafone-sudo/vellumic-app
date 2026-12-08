@@ -122,7 +122,7 @@ export function TodayDemo({ step, go }: DemoProps) {
 
       <div className="grid grid-cols-2 gap-2.5">
         <Spot i={2} step={step} className="p-2.5">
-          <p className="text-[11px] font-bold text-[var(--ev-health)]">{t("Overdue ({n})", { n: late ? 0 : 1 })}</p>
+          <p className="text-[11px] font-bold text-[var(--ev-health-ink)]">{t("Overdue ({n})", { n: late ? 0 : 1 })}</p>
           {late ? (
             <p className="mt-1 text-[11px] text-muted motion-safe:animate-in motion-safe:fade-in">{t("All clear 🎉")}</p>
           ) : (
@@ -378,7 +378,7 @@ export function JournalDemo({ step, go }: DemoProps) {
       </div>
       <Spot i={3} step={step} className="flex items-center justify-end gap-1.5 p-1.5 text-[11px]">
         {saved ? (
-          <span key="s" className="flex items-center gap-1 font-semibold text-[var(--ev-study)] motion-safe:animate-in motion-safe:fade-in">
+          <span key="s" className="flex items-center gap-1 font-semibold text-[var(--ev-study-ink)] motion-safe:animate-in motion-safe:fade-in">
             <Check className="size-3.5" />
             {typed.length < text.length ? t("Saving…") : t("Saved")}
           </span>
@@ -507,7 +507,7 @@ export function InsightsDemo({ step, go }: DemoProps) {
           <div key={label} className="rounded-lg bg-panel/70 p-1.5">
             <p className="truncate text-[8px] font-bold uppercase text-muted">{label}</p>
             <p key={nums[i]} className="text-xs font-extrabold motion-safe:animate-in motion-safe:fade-in">{nums[i]}</p>
-            <p className="text-[8px] font-bold text-[var(--ev-study)]">↑ {deltas[i]}</p>
+            <p className="text-[8px] font-bold text-[var(--ev-study-ink)]">↑ {deltas[i]}</p>
           </div>
         ))}
       </Spot>
@@ -622,7 +622,7 @@ export function LabDemo({ step, go }: DemoProps) {
       <Spot i={4} step={step} className="flex items-center gap-2 p-2">
         {result ? (
           <>
-            <span className="rounded-full bg-[var(--ev-study)] px-2 py-0.5 text-[10px] font-bold text-white motion-safe:animate-in motion-safe:zoom-in">{t("Seems to help")}</span>
+            <span className="rounded-full bg-[var(--ev-study-solid)] px-2 py-0.5 text-[10px] font-bold text-white motion-safe:animate-in motion-safe:zoom-in">{t("Seems to help")}</span>
             <span className="text-[10px] text-muted">{t("{d} mood points vs {what}", { d: "+0.8", what: t("Days you skipped").toLowerCase() })}</span>
           </>
         ) : (
@@ -653,7 +653,7 @@ export function RemindersDemo({ step, go }: DemoProps) {
     return () => clearTimeout(id);
   }, [ping]);
   const groups = [
-    ["overdue", t("Overdue"), "text-[var(--ev-health)]"],
+    ["overdue", t("Overdue"), "text-[var(--ev-health-ink)]"],
     ["today", t("Today"), ""],
     ["tomorrow", t("Tomorrow"), ""],
     ["week", t("Next 7 days"), "text-muted"],
@@ -847,13 +847,13 @@ export function SettingsDemo({ step, go }: DemoProps) {
         <Spot i={2} step={step} className="space-y-1 p-2">
           {["JSON", ".ics"].map((f) => (
             <button key={f} type="button" onClick={() => (setExported(f), go(2))} className="flex w-full items-center gap-1.5 rounded-lg bg-panel px-2 py-1 text-[10px] font-semibold">
-              {exported === f ? <Check className="size-3 text-[var(--ev-study)]" /> : <Download className="size-3" />}
+              {exported === f ? <Check className="size-3 text-[var(--ev-study-ink)]" /> : <Download className="size-3" />}
               {f}
             </button>
           ))}
         </Spot>
         <Spot i={3} step={step} className="grid place-items-center p-2">
-          <button type="button" onClick={() => (setInstalled(true), go(3))} className={cn(chip, installed ? "bg-[var(--ev-study)] text-white" : "bg-brand text-on-brand")}>
+          <button type="button" onClick={() => (setInstalled(true), go(3))} className={cn(chip, installed ? "bg-[var(--ev-study-solid)] text-white" : "bg-brand text-on-brand")}>
             {installed ? <Check className="size-3" /> : <Download className="size-3" />}
             {installed ? t("Installed") : t("Install")}
           </button>
@@ -867,7 +867,7 @@ export function SettingsDemo({ step, go }: DemoProps) {
             setShake(true);
             setTimeout(() => setShake(false), 500);
           }}
-          className={cn("flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ev-health)]/50 py-1.5 text-[10px] font-bold text-[var(--ev-health)]", shake && "motion-safe:animate-[guide-shake_0.4s_ease-in-out]")}
+          className={cn("flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--ev-health)]/50 py-1.5 text-[10px] font-bold text-[var(--ev-health-ink)]", shake && "motion-safe:animate-[guide-shake_0.4s_ease-in-out]")}
         >
           <Trash2 className="size-3" />
           {t("Delete all my data")}
@@ -930,7 +930,7 @@ export function PhoneDemo({ step, go }: DemoProps) {
                   <button
                     type="button"
                     onClick={() => (setMoved((m) => !m), go(3))}
-                    className="mt-0.5 block w-full truncate rounded bg-[var(--ev-work)] px-1 py-0.5 text-left text-[8px] font-semibold text-white shadow motion-safe:animate-in motion-safe:zoom-in"
+                    className="mt-0.5 block w-full truncate rounded bg-[var(--ev-work-solid)] px-1 py-0.5 text-left text-[8px] font-semibold text-white shadow motion-safe:animate-in motion-safe:zoom-in"
                   >
                     ✋ {t("Team call")}
                   </button>

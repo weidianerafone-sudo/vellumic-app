@@ -98,7 +98,7 @@ export function PhotoField({
           <span>{busy ? t("Uploading…") : t("Add a photo")}</span>
           {!compact && !busy && <span className="text-[11px] font-medium text-faint">{t("JPG, PNG or WebP · drop it here or click")}</span>}
         </button>
-        {error && <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--ev-health)]">{error}</p>}
+        {error && <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--ev-health-ink)]">{error}</p>}
       </div>
     );
   }
@@ -125,13 +125,13 @@ export function PhotoField({
             type="button"
             aria-label={t("Remove photo")}
             onClick={() => onChange(undefined)}
-            className="grid size-8 place-items-center rounded-full bg-black/60 text-white backdrop-blur transition-colors hover:bg-[var(--ev-health)]"
+            className="grid size-8 place-items-center rounded-full bg-black/60 text-white backdrop-blur transition-colors hover:bg-[var(--ev-health-solid)]"
           >
             <Trash2 className="size-3.5" />
           </button>
         </div>
       </div>
-      {error && <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--ev-health)]">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-xs font-medium text-[var(--ev-health-ink)]">{error}</p>}
     </div>
   );
 }

@@ -183,7 +183,7 @@ const SignIn1 = () => {
 
       {/* Top bar */}
       <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-4 py-4 sm:px-6">
-        <Link href="/welcome" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-muted transition-colors hover:bg-surface hover:text-ink">
+        <Link href="/welcome" className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-semibold text-ink transition-colors hover:bg-surface">
           <ArrowLeft className="size-4" /> {t("Home")}
         </Link>
         <LanguageSwitch />
@@ -308,7 +308,7 @@ const SignIn1 = () => {
                   </button>
                 )}
                 {error && (
-                  <p role="alert" className="text-left text-sm font-medium text-[var(--ev-health)]">
+                  <p role="alert" className="text-left text-sm font-medium text-[var(--ev-health-ink)]">
                     {t(error)}
                   </p>
                 )}

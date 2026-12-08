@@ -636,7 +636,7 @@ function SectionCard({ s, n, t, seen, flash, onDone }: { s: GuideSection; n: num
           {s.tips.length > 0 && (
             <div className="mt-4 rounded-2xl bg-panel p-4">
               <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted">
-                <Lightbulb className="size-3.5 text-[var(--ev-personal)]" />
+                <Lightbulb className="size-3.5 text-[var(--ev-personal-ink)]" />
                 {t("Good to know")}
               </p>
               <ul className="mt-2 space-y-1.5">

@@ -516,8 +516,8 @@ function ExperimentDialog({
 // ---------- Experiment card + result ----------
 
 const VERDICT: Record<ExperimentResult["verdict"], { label: string; tone: "good" | "neutral" | "unknown"; cls: string }> = {
-  helps: { label: "Seems to help", tone: "good", cls: "bg-[var(--ev-study)] text-white" },
-  "no-difference": { label: "No clear difference", tone: "neutral", cls: "bg-[var(--ev-personal)] text-white" },
+  helps: { label: "Seems to help", tone: "good", cls: "bg-[var(--ev-study-solid)] text-white" },
+  "no-difference": { label: "No clear difference", tone: "neutral", cls: "bg-[var(--ev-personal-solid)] text-white" },
   "not-enough": { label: "Not enough data yet", tone: "unknown", cls: "bg-panel text-muted" },
 };
 
@@ -652,7 +652,7 @@ function ExperimentCard({ x, store, lab }: { x: Experiment; store: VellumicStore
           )}
 
           {ai.text && <p className="mt-3 rounded-xl bg-brand-soft px-3 py-2 text-sm leading-relaxed">{ai.text}</p>}
-          {ai.error && <p className="mt-3 text-sm text-[var(--ev-health)]">{ai.error}</p>}
+          {ai.error && <p className="mt-3 text-sm text-[var(--ev-health-ink)]">{ai.error}</p>}
 
           <div className="mt-3 flex flex-wrap gap-2">
             <SmallBtn onClick={summarize} disabled={ai.loading || r.verdict === "not-enough"}>

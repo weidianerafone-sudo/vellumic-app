@@ -295,7 +295,7 @@ function MenuSheet({ open, onClose, isActive }: { open: boolean; onClose: () => 
             router.replace("/login");
             router.refresh();
           }}
-          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-semibold text-[var(--ev-health)]"
+          className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-line text-sm font-semibold text-[var(--ev-health-ink)]"
         >
           <LogOut className="size-4" />
           {t("Sign out")}

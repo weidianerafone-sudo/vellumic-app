@@ -163,7 +163,7 @@ export function Today({ store }: { store: VellumicStore }) {
                     <>
                       {t(openTasks.length === 1 ? "You have {n} task" : "You have {n} tasks", { n: openTasks.length })}{" "}
                       {important && (
-                        <span className="mx-0.5 inline-flex -translate-y-1 items-center rounded-full bg-[var(--ev-health)] px-2.5 py-0.5 align-middle text-xs font-bold text-white">
+                        <span className="mx-0.5 inline-flex -translate-y-1 items-center rounded-full bg-[var(--ev-health-solid)] px-2.5 py-0.5 align-middle text-xs font-bold text-white">
                           {t("High")} →
                         </span>
                       )}{" "}
@@ -460,7 +460,7 @@ function Timeline({
               </span>
               <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 {showNow && (
-                  <div ref={nowRef} className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-[var(--ev-health)]">
+                  <div ref={nowRef} className="flex items-center gap-1.5 text-[10px] font-bold uppercase text-[var(--ev-health-ink)]">
                     <span className="size-2 rounded-full bg-[var(--ev-health)]" />
                     {t("Now")}
                     <span className="h-px flex-1 bg-[var(--ev-health)]" />

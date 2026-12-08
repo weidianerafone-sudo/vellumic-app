@@ -471,7 +471,7 @@ function JournalEditor({
             </>
           )}
           {status === "error" && (
-            <span className="flex items-center gap-1.5 text-[var(--ev-health)]">
+            <span className="flex items-center gap-1.5 text-[var(--ev-health-ink)]">
               <CloudAlert className="size-3.5" /> {t("Not saved. Keep typing to retry.")}
             </span>
           )}

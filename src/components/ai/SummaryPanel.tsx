@@ -279,7 +279,7 @@ export function SummaryPanel({
                 onClick={() => remove(viewing)}
                 aria-label={t("Delete this review")}
                 title={t("Delete this review")}
-                className="ml-auto grid size-9 place-items-center rounded-full text-muted hover:bg-panel hover:text-[var(--ev-health)]"
+                className="ml-auto grid size-9 place-items-center rounded-full text-muted hover:bg-panel hover:text-[var(--ev-health-ink)]"
               >
                 <Trash2 className="size-4" />
               </button>

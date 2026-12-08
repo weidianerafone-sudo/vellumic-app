@@ -26,6 +26,15 @@
   --ev-personal: #16a34a;
   --ev-study: #f59e0b;
   --ev-health: #f43f5e;
+  /* Same colours, readable as text (WCAG AA) and under white text */
+  --ev-work-ink: #1d4ed8;
+  --ev-personal-ink: #15803d;
+  --ev-study-ink: #b45309;
+  --ev-health-ink: #be123c;
+  --ev-work-solid: #1d4ed8;
+  --ev-personal-solid: #15803d;
+  --ev-study-solid: #b45309;
+  --ev-health-solid: #be123c;
 
   color-scheme: light;
 }
@@ -51,6 +60,14 @@
   --ev-personal: #16a34a;
   --ev-study: #d97706;
   --ev-health: #e11d48;
+  --ev-work-ink: #60a5fa;
+  --ev-personal-ink: #4ade80;
+  --ev-study-ink: #fbbf24;
+  --ev-health-ink: #fb7185;
+  --ev-work-solid: #1d4ed8;
+  --ev-personal-solid: #15803d;
+  --ev-study-solid: #b45309;
+  --ev-health-solid: #be123c;
 
   color-scheme: dark;
 }
@@ -74,6 +91,14 @@
     --ev-personal: #16a34a;
     --ev-study: #d97706;
     --ev-health: #e11d48;
+    --ev-work-ink: #60a5fa;
+    --ev-personal-ink: #4ade80;
+    --ev-study-ink: #fbbf24;
+    --ev-health-ink: #fb7185;
+    --ev-work-solid: #1d4ed8;
+    --ev-personal-solid: #15803d;
+    --ev-study-solid: #b45309;
+    --ev-health-solid: #be123c;
 
     color-scheme: dark;
   }

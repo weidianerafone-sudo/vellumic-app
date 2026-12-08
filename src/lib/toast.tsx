@@ -96,7 +96,7 @@ function ToastCard({ t }: { t: ToastItem }) {
       <span
         className={cn(
           "grid size-6 shrink-0 place-items-center rounded-full",
-          t.tone === "error" ? "bg-[var(--ev-health)] text-white" : "bg-on-brand/15",
+          t.tone === "error" ? "bg-[var(--ev-health-solid)] text-white" : "bg-on-brand/15",
         )}
       >
         <Icon className="size-3.5" strokeWidth={2.5} />

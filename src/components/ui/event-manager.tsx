@@ -1196,7 +1196,7 @@ function TimeGridView({
           ))}
           {keys.includes(todayKey) && (
             <span
-              className="absolute right-1.5 z-20 -translate-y-1/2 rounded-full bg-[var(--ev-health)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white"
+              className="absolute right-1.5 z-20 -translate-y-1/2 rounded-full bg-[var(--ev-health-solid)] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white"
               style={{ top: (nowMin / 60) * HOUR_PX }}
             >
               {fromMin(nowMin)}

@@ -167,7 +167,7 @@ export function GetStarted({ store }: { store: VellumicStore }) {
               <span
                 className={cn(
                   "grid size-9 shrink-0 place-items-center rounded-full",
-                  s.done ? "bg-[var(--ev-personal)] text-white" : "bg-panel text-muted",
+                  s.done ? "bg-[var(--ev-personal-solid)] text-white" : "bg-panel text-muted",
                 )}
               >
                 {s.done ? <Check className="size-4" strokeWidth={3} /> : <Icon className="size-4" />}
