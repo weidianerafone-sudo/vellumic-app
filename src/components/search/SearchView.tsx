@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { stripMarkdown } from "@/lib/markdown";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BookOpen, CircleCheck, Search as SearchIcon, Sparkles, type LucideIcon } from "lucide-react";
@@ -109,7 +110,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
       items.push({
         id: `journal-${date}`,
         kind: "journal",
-        title: j.excerpt,
+        title: stripMarkdown(j.excerpt),
         date,
         href: `/journal?date=${date}`,
         icon: BookOpen,

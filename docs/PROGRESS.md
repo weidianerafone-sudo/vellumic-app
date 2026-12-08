@@ -98,3 +98,8 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - Built-in tags removed or renamed by the user are no longer suggested. Built-in tag names are now translated (Urgent → Mendesak …); the i18n test checks built-in tags, categories, moods and priorities too.
 - Database (`20261208130000_vellumic_tags.sql`): `user_tags` (owner-only RLS) and `rename_tag` / `delete_tag` (SECURITY INVOKER, so RLS limits them to the caller's rows). Rolled-back SQL test: order kept, no duplicates, colour moves with the name, another user changes 0 rows, anon is refused.
 - JSON export now also includes habits, habit ticks, goals and tags; "Delete all data" removes tags too.
+
+### 10. Journal formatting + PDF export — done
+- Toolbar above the journal text: **bold**, *italic*, heading, bulleted list, numbered list (+ Ctrl/Cmd+B, Ctrl/Cmd+I; with no selection they format the word under the caret and toggle back). Enter continues a list; Enter on an empty item ends it. "Write / Preview" switch shows the formatted text.
+- Stored as simple Markdown in the same `content` column (old entries keep working). Rendering is done from parsed data, never as HTML, so nothing typed can run as code (`src/lib/markdown.ts`, tests in `src/lib/markdown.test.ts`). Previews, search, "years ago", word counts and the palette show the text without the marks.
+- **Export as PDF** (button in the Journal header): pick This month / Last 30 days / This year / Everything or any From–To range → opens `/print/journal?from=…&to=…` in a new tab: clean layout with name, range, counts, each day's mood, photo and formatted text; "Print / Save as PDF" uses the browser's print dialog (so Indonesian text and emoji come out right). The toolbar is hidden when printing.

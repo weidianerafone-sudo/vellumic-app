@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { stripMarkdown } from "@/lib/markdown";
 import { History } from "lucide-react";
 import { fromKey, type DateKey } from "@/lib/dates";
 import { memoriesOn, type Memory } from "@/lib/memories";
@@ -50,7 +51,7 @@ function MemoryRow({ m, onPickDay }: { m: Memory; onPickDay?: (k: DateKey) => vo
   const mood = m.kind === "journal" && m.entry.mood ? MOODS.find((x) => x.value === m.entry.mood) : undefined;
   const Icon = m.kind === "item" ? KIND_ICON[m.item.kind] : undefined;
   const text =
-    m.kind === "journal" ? m.entry.excerpt?.trim() || (mood ? t(mood.label) : t("Photo of the day")) : m.item.title;
+    m.kind === "journal" ? (m.entry.excerpt && stripMarkdown(m.entry.excerpt).trim()) || (mood ? t(mood.label) : t("Photo of the day")) : m.item.title;
 
   const body = (
     <span className="flex items-center gap-3">

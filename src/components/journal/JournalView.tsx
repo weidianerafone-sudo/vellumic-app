@@ -3,8 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { YearsAgo } from "./YearsAgo";
+import { RichText } from "./RichText";
+import { JournalExportButton } from "./JournalExport";
+import { continueList, stripMarkdown, toggleLines, toggleWrap, wordAt, type Edit } from "@/lib/markdown";
 import { usePeriodShortcuts } from "@/lib/shortcuts";
 import {
+  Bold,
   BookOpen,
   CalendarDays,
   Camera,
@@ -14,7 +18,11 @@ import {
   CircleCheck,
   CloudAlert,
   Flame,
+  Heading2,
+  Italic,
   LayoutTemplate,
+  List,
+  ListOrdered,
   LoaderCircle,
   NotebookPen,
   RefreshCw,
@@ -124,6 +132,7 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
           <div className="hidden w-52 sm:block">
             <DatePicker value={dateKey} onChange={setDateKey} todayKey={todayKey} />
           </div>
+          <JournalExportButton journal={journal} todayKey={todayKey} className={circleBtn} />
         </div>
       </header>
 
@@ -333,6 +342,7 @@ function JournalEditor({
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [promptIndex, setPromptIndex] = useState(() => Math.max(0, PROMPTS.indexOf(promptFor(dateKey))));
   const [showTemplates, setShowTemplates] = useState(false);
+  const [preview, setPreview] = useState(false);
   const area = useRef<HTMLTextAreaElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<string | null>(null);
@@ -365,7 +375,45 @@ function JournalEditor({
     if (!el) return;
     el.style.height = "auto";
     el.style.height = `${Math.max(el.scrollHeight, 360)}px`;
-  }, [text]);
+  }, [text, preview]);
+
+  /** Apply a formatting edit and keep the selection where it belongs. */
+  function apply(edit: Edit) {
+    change(edit.text);
+    requestAnimationFrame(() => {
+      const el = area.current;
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(edit.start, edit.end);
+    });
+  }
+
+  function format(kind: "bold" | "italic" | "heading" | "bullet" | "number") {
+    const el = area.current;
+    if (!el) return;
+    const { selectionStart: a, selectionEnd: b } = el;
+    if (kind === "bold" || kind === "italic") {
+      const [x, y] = wordAt(text, a, b);
+      apply(toggleWrap(text, x, y, kind === "bold" ? "**" : "*"));
+    } else apply(toggleLines(text, a, b, kind));
+  }
+
+  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "b" || e.key === "i")) {
+      e.preventDefault();
+      format(e.key === "b" ? "bold" : "italic");
+      return;
+    }
+    if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) {
+      const el = e.currentTarget;
+      if (el.selectionStart !== el.selectionEnd) return;
+      const edit = continueList(text, el.selectionStart);
+      if (edit) {
+        e.preventDefault();
+        apply(edit);
+      }
+    }
+  }
 
   function change(value: string) {
     setText(value);
@@ -396,7 +444,7 @@ function JournalEditor({
     });
   }
 
-  const words = wordCount(text);
+  const words = wordCount(stripMarkdown(text));
   const minutes = Math.max(1, Math.round(words / 200));
 
   return (
@@ -449,16 +497,24 @@ function JournalEditor({
           ))}
       </div>
 
+      <FormatBar onFormat={format} preview={preview} onPreview={setPreview} disabled={preview} />
+      {preview ? (
+        <div className="min-h-[360px] rounded-2xl border border-line bg-panel/60 p-5 text-[15px] leading-[1.8]">
+          {text.trim() ? <RichText text={text} /> : <p className="text-muted">{t("Nothing to preview yet.")}</p>}
+        </div>
+      ) : (
       <textarea
         ref={area}
         value={text}
         onChange={(e) => change(e.target.value)}
+        onKeyDown={onKeyDown}
         onBlur={() => void flush()}
         maxLength={50000}
         placeholder={t("Start writing… it saves automatically.")}
         aria-label={t("Journal entry")}
         className="block min-h-[360px] w-full resize-none overflow-hidden rounded-2xl border border-line bg-panel/60 p-5 text-[15px] leading-[1.8] outline-none transition-colors placeholder:text-muted focus:border-brand focus:bg-surface"
       />
+      )}
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         <span className="tabular-nums">
@@ -487,9 +543,68 @@ function JournalEditor({
   );
 }
 
+const FORMATS: { id: "bold" | "italic" | "heading" | "bullet" | "number"; label: string; keys?: string; icon: typeof Bold }[] = [
+  { id: "bold", label: "Bold", keys: "Ctrl+B", icon: Bold },
+  { id: "italic", label: "Italic", keys: "Ctrl+I", icon: Italic },
+  { id: "heading", label: "Heading", icon: Heading2 },
+  { id: "bullet", label: "Bulleted list", icon: List },
+  { id: "number", label: "Numbered list", icon: ListOrdered },
+];
+
+/** Formatting buttons above the journal text, plus Write / Preview. */
+function FormatBar({
+  onFormat,
+  preview,
+  onPreview,
+  disabled,
+}: {
+  onFormat: (k: (typeof FORMATS)[number]["id"]) => void;
+  preview: boolean;
+  onPreview: (v: boolean) => void;
+  disabled: boolean;
+}) {
+  const { t } = useT();
+  return (
+    <div className="mb-2 flex flex-wrap items-center gap-1" role="toolbar" aria-label={t("Text formatting")}>
+      {FORMATS.map(({ id, label, keys, icon: Icon }) => (
+        <button
+          key={id}
+          type="button"
+          disabled={disabled}
+          // Keep the selection in the text while clicking.
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onFormat(id)}
+          aria-label={keys ? `${t(label)} (${keys})` : t(label)}
+          title={keys ? `${t(label)} (${keys})` : t(label)}
+          className="grid size-9 place-items-center rounded-lg text-muted transition-colors hover:bg-panel hover:text-ink disabled:pointer-events-none disabled:opacity-35"
+        >
+          <Icon className="size-4" />
+        </button>
+      ))}
+      <div className="ml-auto flex rounded-full bg-panel p-0.5 text-xs font-semibold" role="radiogroup" aria-label={t("Mode")}>
+        {[
+          { on: !preview, label: "Write", v: false },
+          { on: preview, label: "Preview", v: true },
+        ].map((m) => (
+          <button
+            key={m.label}
+            type="button"
+            role="radio"
+            aria-checked={m.on}
+            onClick={() => onPreview(m.v)}
+            className={cn("rounded-full px-3 py-1.5 transition-colors", m.on ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink")}
+          >
+            {t(m.label)}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function StatsRow({ journal, todayKey }: { journal: Record<DateKey, JournalEntry>; todayKey: DateKey }) {
   const total = Object.values(journal).filter(hasEntry).length;
-  const words = Object.values(journal).reduce((n, j) => n + wordCount(j.excerpt ?? ""), 0);
+  const words = Object.values(journal).reduce((n, j) => n + wordCount(stripMarkdown(j.excerpt ?? "")), 0);
   const { t } = useT();
   const stats = [
     { label: "Streak", value: currentStreak(journal, todayKey), icon: Flame },
@@ -653,7 +768,7 @@ function PastEntries({
                   <span className="min-w-0 flex-1">
                     <span className="block text-xs font-bold text-muted">{shortDate(k)}</span>
                     <span className="line-clamp-2 text-sm">
-                      {j.excerpt || <i className="text-muted">{j.mood ? t("Mood only") : t("Photo only")}</i>}
+                      {(j.excerpt && stripMarkdown(j.excerpt)) || <i className="text-muted">{j.mood ? t("Mood only") : t("Photo only")}</i>}
                     </span>
                   </span>
                   {j.imagePath && <StoredImage path={j.imagePath} alt="" className="size-11 shrink-0 rounded-xl" />}

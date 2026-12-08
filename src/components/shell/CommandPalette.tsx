@@ -5,6 +5,7 @@
  * Shortcuts never fire while the user is typing or while a dialog is open.
  */
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { stripMarkdown } from "@/lib/markdown";
 import { usePathname, useRouter } from "next/navigation";
 import {
   Archive,
@@ -233,7 +234,7 @@ function CommandPalette({
         items.push({
           id: `journal-${date}`,
           group: "Items",
-          label: j.excerpt.slice(0, 120),
+          label: stripMarkdown(j.excerpt).slice(0, 120),
           hint: `${t("Journal")} · ${fromKey(date).toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`,
           icon: BookOpen,
           run: () => go(`/journal?date=${date}`),
