@@ -38,6 +38,9 @@ import { TagsManager } from "./TagsManager";
 import { ThemePicker } from "@/components/shell/ThemeControls";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { PasswordField } from "@/components/account/PasswordField";
+import { CodeField } from "@/components/account/CodeField";
+import { TwoFactorControl } from "./TwoFactor";
+import { isFullCode, verifyCode } from "@/lib/mfa";
 
 export function SettingsView() {
   const store = useVellumicData();
@@ -249,7 +252,10 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
   const [providers, setProviders] = useState<string[] | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [emailState, setEmailState] = useState<{ busy: boolean; msg?: string; err?: string }>({ busy: false });
-  const [pw, setPw] = useState({ current: "", next: "", repeat: "" });
+  const [pw, setPw] = useState({ current: "", next: "", repeat: "", code: "" });
+  // With two-step sign-in on, a fresh authenticator code confirms the change instead of the
+  // current password (signing in again would drop the session back to one step).
+  const [mfaOn, setMfaOn] = useState(false);
   const [pwState, setPwState] = useState<{ busy: boolean; err?: string }>({ busy: false });
 
   useEffect(() => {
@@ -280,13 +286,18 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
-    if (hasPassword && !pw.current) return setPwState({ busy: false, err: t("Enter your current password.") });
+    const useCode = mfaOn;
+    if (useCode && !isFullCode(pw.code)) return setPwState({ busy: false, err: t("Enter the 6-digit code from your authenticator app.") });
+    if (!useCode && hasPassword && !pw.current) return setPwState({ busy: false, err: t("Enter your current password.") });
     if (pw.next.length < 8) return setPwState({ busy: false, err: t("Password needs at least 8 characters.") });
     if (pw.next !== pw.repeat) return setPwState({ busy: false, err: t("The two passwords don't match.") });
     setPwState({ busy: true });
     const sb = createClient();
     // Check the current password first, so someone at an unlocked computer can't change it.
-    if (hasPassword) {
+    if (useCode) {
+      const res = await verifyCode(sb, pw.code);
+      if (res.error) return setPwState({ busy: false, err: t(res.error) });
+    } else if (hasPassword) {
       const { error } = await sb.auth.signInWithPassword({ email: store.user.email, password: pw.current });
       if (error) return setPwState({ busy: false, err: t("Your current password is wrong.") });
     }
@@ -297,14 +308,14 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
         err: /different from the old/i.test(error.message) ? t("Your new password must be different from the old one.") : error.message,
       });
     }
-    setPw({ current: "", next: "", repeat: "" });
+    setPw({ current: "", next: "", repeat: "", code: "" });
     setPwState({ busy: false });
     setProviders((p) => (p && !p.includes("email") ? [...p, "email"] : p));
     toast({ message: t("Password changed"), tone: "success" });
   }
 
   return (
-    <Section id="security" icon={KeyRound} title={t("Sign-in & security")} description={t("Your email address and password.")}>
+    <Section id="security" icon={KeyRound} title={t("Sign-in & security")} description={t("Your email address, password and two-step sign-in.")}>
       <Row label={t("Email address")} hint={t("We'll send a link to confirm the new address.")}>
         <form onSubmit={changeEmail} className="space-y-2">
           <p className="flex items-center gap-2 text-sm">
@@ -335,7 +346,11 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
         hint={hasPassword ? t("At least 8 characters.") : t("You signed in with Google. Add a password to also sign in with your email.")}
       >
         <form onSubmit={changePassword} className="grid gap-3 sm:grid-cols-2">
-          {hasPassword && (
+          {mfaOn ? (
+            <div className="sm:col-span-2">
+              <CodeField label={t("Authenticator code")} value={pw.code} onChange={(v) => setPw((p) => ({ ...p, code: v }))} size="md" className="max-w-[240px]" />
+            </div>
+          ) : hasPassword && (
             <div className="sm:col-span-2">
               <PasswordField label={t("Current password")} autoComplete="current-password" value={pw.current} onChange={(v) => setPw((p) => ({ ...p, current: v }))} />
             </div>
@@ -354,6 +369,9 @@ function SecuritySection({ store, t }: { store: VellumicStore; t: T }) {
             </button>
           </div>
         </form>
+      </Row>
+      <Row label={t("Two-step sign-in")} hint={t("After your password, also ask for a code from an authenticator app on your phone.")}>
+        <TwoFactorControl onChange={setMfaOn} />
       </Row>
     </Section>
   );

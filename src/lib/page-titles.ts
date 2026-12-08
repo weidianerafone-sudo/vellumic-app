@@ -17,6 +17,7 @@ export const TITLES: [prefix: string, title: string][] = [
   ["/privacy", "Privacy Policy"],
   ["/login", "Sign in"],
   ["/reset-password", "Choose a new password"],
+  ["/auth/mfa", "Two-step sign-in"],
   ["/print/journal", "Journal export"],
 ];
 

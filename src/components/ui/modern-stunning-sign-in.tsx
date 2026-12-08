@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { safeNext } from "@/lib/safe-redirect";
+import { needsCode } from "@/lib/mfa";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 
@@ -136,6 +137,11 @@ const SignIn1 = () => {
               ? "Wrong email or password."
               : error.message,
         );
+      }
+      // Two-step sign-in on: ask for the authenticator code before opening the app.
+      if (await needsCode(supabase)) {
+        router.replace(`/auth/mfa?next=${encodeURIComponent(nextPath)}`);
+        return;
       }
       router.replace(nextPath);
       router.refresh();

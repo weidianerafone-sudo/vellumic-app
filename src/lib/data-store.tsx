@@ -33,6 +33,7 @@ import {
 } from "./mock-data";
 import { repeatDates, type Repeat } from "./repeat";
 import { toast } from "./toast";
+import { needsCode } from "./mfa";
 import { getLang, translate } from "./i18n";
 import { removeAllAttachments, removeAttachment } from "./attachments";
 import { createClient } from "./supabase/client";
@@ -249,6 +250,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const { data: auth } = await sb().auth.getUser();
       if (!auth.user) {
         router.replace("/login");
+        return;
+      }
+      // Two-step sign-in on but the code was not given yet: the database hides
+      // everything until it is, so ask for it first.
+      if (await needsCode(sb())) {
+        router.replace(`/auth/mfa?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
       const { data: rows, error } = await loadAll();

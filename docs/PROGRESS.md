@@ -108,3 +108,11 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - Browser tab titles follow the chosen language and switch at once (`src/lib/page-titles.ts`, applied in `AppBoot`); page metadata stays English for search engines. Test checks every title has Indonesian.
 - Privacy policy (already bilingual) now also covers habits/goals/tags, push reminders, the calendar link, two-step sign-in, and the browser push service as a provider. "Last updated" → 8 Dec 2026.
 - **Still open:** `CONTACT_EMAIL` in `src/app/privacy/page.tsx` is a placeholder (`privacy@your-domain.com`) — waiting for the owner's address.
+
+### 12. Two-step sign-in (TOTP) — done
+- Settings → Sign-in & security → **Two-step sign-in**: turn on (QR code + key to type by hand, confirm with one code), see status, turn off (needs a current code). Half-finished set-ups are cleaned up (`src/components/settings/TwoFactor.tsx`, helpers + tests in `src/lib/mfa.ts`).
+- Sign-in: after the password (or Google) step, `/auth/mfa` asks for the 6-digit code. The app's data loader also sends any session that still owes the code there.
+- With 2FA on, changing the password in Settings asks for an authenticator code instead of the current password; the reset-password page asks for a code too.
+- **Database enforcement** (migrations `20261208140000_vellumic_mfa_enforce.sql`, `20261208141000_vellumic_mfa_functions.sql`): a RESTRICTIVE policy on every user table and on the `attachments` storage bucket, plus checks inside `create_calendar_feed`, `save_push_subscription`, `delete_my_account`. Users who turned 2FA on get nothing back from a session without the code. Tested with rollback-only SQL (aal1 → 0 rows / blocked, aal2 → allowed, no 2FA → unchanged).
+- TOTP is on by default in Supabase projects; if enrol fails with "disabled", switch on *Authentication → Multi-Factor → TOTP* in the Supabase dashboard.
+- Can't be tested end-to-end without a real account + phone; UI was tested with a fake client in a temporary page (desktop/mobile, EN/ID, light/dark).

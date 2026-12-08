@@ -1,13 +1,15 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, LoaderCircle } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
+import { isFullCode, needsCode, verifyCode } from "@/lib/mfa";
 import { PasswordField } from "./PasswordField";
+import { CodeField } from "./CodeField";
 
 export function ResetPasswordForm() {
   const { t } = useT();
@@ -16,14 +18,32 @@ export function ResetPasswordForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // With two-step sign-in on, changing the password also needs the authenticator code.
+  const [needCode, setNeedCode] = useState(false);
+  const [code, setCode] = useState("");
+
+  useEffect(() => {
+    void needsCode(createClient()).then(setNeedCode);
+  }, []);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     if (password.length < 8) return setError(t("Password needs at least 8 characters."));
     if (password !== confirm) return setError(t("The two passwords don't match."));
+    if (needCode && !isFullCode(code)) return setError(t("Enter the 6-digit code from your authenticator app."));
     setBusy(true);
     setError(null);
-    const { error } = await createClient().auth.updateUser({ password });
+    const sb = createClient();
+    if (needCode) {
+      const res = await verifyCode(sb, code);
+      if (res.error) {
+        setBusy(false);
+        setCode("");
+        return setError(t(res.error));
+      }
+      setNeedCode(false);
+    }
+    const { error } = await sb.auth.updateUser({ password });
     setBusy(false);
     if (error) {
       return setError(
@@ -67,6 +87,7 @@ export function ResetPasswordForm() {
             </div>
             <PasswordField label={t("New password")} value={password} onChange={setPassword} meter autoFocus />
             <PasswordField label={t("Repeat new password")} value={confirm} onChange={setConfirm} />
+            {needCode && <CodeField label={t("Authenticator code")} value={code} onChange={setCode} size="md" />}
             {error && (
               <p role="alert" className="text-sm font-medium text-[var(--ev-health-ink)]">
                 {error}
