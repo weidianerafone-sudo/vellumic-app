@@ -49,3 +49,17 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - `npm run test:e2e` (Playwright, `e2e/`): public pages (sign-in redirect, sign-up check, forgot password, wrong password, language), axe accessibility (WCAG A/AA, serious+critical) and no sideways scroll at 375/768/1280px. Signed-in flows (task + checklist + drag + delete/undo, repeat, journal mood/text/photo, archive, language, change password, wrong password, forgot password, delete-account guard, axe + layout on every page) run when `E2E_EMAIL` / `E2E_PASSWORD` are set. Real account deletion only with `E2E_DELETE_EMAIL` / `E2E_DELETE_PASSWORD`.
 - Fixed from the audit: category colours as text now use readable `--ev-*-ink` tokens, white text sits on `--ev-*-solid`; sign-in "Home" link contrast.
 - **You:** create a test account, then run `E2E_EMAIL=… E2E_PASSWORD=… npm run test:e2e` (the first run needs `npx playwright install chromium`).
+
+### 2. Web Push (reminders when the app is closed) — done (needs your keys)
+- `public/sw.js` shows pushed reminders and opens the right page on tap (same `tag` as the in-app reminder, so nothing shows twice).
+- Table `push_subscriptions` (owner-only RLS) saved through `save_push_subscription()`; `push_sent` remembers what was sent.
+- pg_cron job `vellumic-send-reminders` runs every minute and calls the Edge Function `send-reminders`
+  (`supabase/functions/send-reminders`), protected by a random secret that only the database knows (`private.cron_secret`).
+  `claim_push_reminders()` works out what is due in each browser's own time zone and language: tasks with a start time
+  (5/10/15/30 min before) and the journal nudge (only if today is still empty, for 3 hours after the chosen time).
+- Reminders page → Browser notifications → "Also when Vellumic is closed" switch, with explanations for iPhone, unsupported browsers and missing keys.
+- **You:**
+  1. Run `npx web-push generate-vapid-keys` on your computer.
+  2. Supabase → Edge Functions → Secrets: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (= `mailto:your@email`).
+  3. Vercel → Settings → Environment Variables and `.env.local`: `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the same public key). Redeploy.
+  4. iPhone/iPad: iOS 16.4+, and Vellumic must be added to the Home Screen and opened from there.

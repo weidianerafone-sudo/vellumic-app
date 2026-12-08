@@ -247,6 +247,40 @@ export type Database = {
           },
         ];
       };
+      push_subscriptions: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          journal: boolean;
+          journal_time: string;
+          lang: string;
+          p256dh: string;
+          task_lead: number;
+          tasks: boolean;
+          timezone: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          journal?: boolean;
+          journal_time?: string;
+          lang?: string;
+          p256dh: string;
+          task_lead?: number;
+          tasks?: boolean;
+          timezone?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["push_subscriptions"]["Insert"]>;
+        Relationships: [];
+      };
       summaries: {
         Row: {
           created_at: string;
@@ -356,6 +390,20 @@ export type Database = {
     Views: { [_ in never]: never };
     Functions: {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
+      save_push_subscription: {
+        Args: {
+          p_endpoint: string;
+          p_p256dh: string;
+          p_auth: string;
+          p_journal: boolean;
+          p_journal_time: string;
+          p_tasks: boolean;
+          p_task_lead: number;
+          p_timezone: string;
+          p_lang: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       archive_type: ArchiveType;

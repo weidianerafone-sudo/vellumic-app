@@ -1272,4 +1272,14 @@ export const ID: Record<string, string> = {
   "Previous step": "Langkah sebelumnya",
   "Next step": "Langkah berikutnya",
   "Got it!": "Paham!",
+  // Web Push
+  "Couldn't turn this on. Check your connection and try again.": "Tidak bisa dinyalakan. Periksa koneksimu lalu coba lagi.",
+  "Also when Vellumic is closed": "Juga saat Vellumic ditutup",
+  "Reminders arrive on this device even when the app or tab is closed.": "Pengingat tetap muncul di perangkat ini walaupun aplikasi atau tab sedang ditutup.",
+  "Loading…": "Memuat…",
+  "On iPhone and iPad this needs iOS 16.4 or newer and Vellumic on your Home Screen: tap Share → “Add to Home Screen”, open Vellumic from there, then turn this on.": "Di iPhone dan iPad, fitur ini butuh iOS 16.4 atau lebih baru dan Vellumic harus ada di Layar Utama: ketuk Bagikan → “Tambah ke Layar Utama”, buka Vellumic dari sana, lalu nyalakan ini.",
+  "This browser can't receive reminders while it is closed.": "Browser ini tidak bisa menerima pengingat saat sedang ditutup.",
+  "Closed-app reminders aren't set up on this server yet.": "Pengingat saat aplikasi ditutup belum disiapkan di server ini.",
+  "Turn on the journal nudge or task reminders above to choose what arrives.": "Nyalakan pengingat jurnal atau pengingat tugas di atas untuk memilih apa yang dikirim.",
+  "Pop-up reminders on this device: while Vellumic is open, and also when it is closed if you turn that on below.": "Pengingat pop-up di perangkat ini: saat Vellumic terbuka, dan juga saat ditutup kalau kamu nyalakan di bawah.",
 };

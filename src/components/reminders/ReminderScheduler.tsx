@@ -5,7 +5,8 @@ import { useVellumicData } from "@/lib/data-store";
 import { hasEntry } from "@/lib/stats";
 import { showNotification, useReminderSettings } from "@/lib/reminders";
 import { toMin } from "@/lib/time";
-import { getLang, translate } from "@/lib/i18n";
+import { getLang, translate, useLang } from "@/lib/i18n";
+import { syncPush } from "@/lib/push";
 
 const tr = (text: string, vars?: Record<string, string | number>) => translate(getLang(), text, vars);
 
@@ -18,7 +19,15 @@ const tr = (text: string, vars?: Record<string, string | number>) => translate(g
 export function ReminderScheduler() {
   const store = useVellumicData();
   const settings = useReminderSettings();
+  const lang = useLang();
   const latest = useRef(store);
+
+  // Closed-app reminders use the same settings: keep the server copy (and language / time zone) current.
+  useEffect(() => {
+    if (!store) return;
+    const id = setTimeout(() => void syncPush(settings).catch(() => {}), 800);
+    return () => clearTimeout(id);
+  }, [settings, lang, store?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     latest.current = store;
   }, [store]);

@@ -38,6 +38,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { TimePicker } from "@/components/ui/time-picker";
 import { Card, PageSkeleton } from "@/components/shell/ui";
 import { EventMeta } from "@/components/ui/event-meta";
+import { PushReminders } from "./PushReminders";
 
 export function RemindersView() {
   const store = useVellumicData();
@@ -533,7 +534,7 @@ function BrowserReminders() {
 
   return (
     <Card title={t("Browser notifications")} icon={BellRing}>
-      <p className="mb-4 text-sm text-muted">{t("Pop-up reminders on this device while Vellumic is open in a tab.")}</p>
+      <p className="mb-4 text-sm text-muted">{t("Pop-up reminders on this device: while Vellumic is open, and also when it is closed if you turn that on below.")}</p>
 
       {unsupported ? (
         <p className="rounded-2xl bg-panel p-3 text-sm">{t("This browser doesn't support notifications.")}</p>
@@ -596,6 +597,8 @@ function BrowserReminders() {
               {tested ? t("Test sent ✓") : t("Send a test notification")}
             </button>
           )}
+
+          <PushReminders Switch={Switch} />
         </div>
       )}
     </Card>
