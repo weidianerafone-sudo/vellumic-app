@@ -21,10 +21,12 @@ import {
   Tag,
   Trophy,
   type LucideIcon,
+  Repeat2,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { addDays, fromKey, toKey, weekdays, type DateKey } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
+import { HabitsInsight } from "@/components/goals/HabitParts";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { CATEGORIES, MOODS, categoryColor, categoryOf, type CalEvent } from "@/lib/mock-data";
 import { CHART_CATEGORY_ORDER, currentStreak, hasEntry, lastNDays, longestStreak, startOfWeek } from "@/lib/stats";
@@ -155,6 +157,11 @@ export function InsightsScreen({ store }: { store: VellumicStore }) {
           <ChartCard title="Archive" subtitle={t("Saved in the last {n} days", { n: range })} icon={Archive}>
             <ArchiveBreakdown events={events} inRange={inRange} />
           </ChartCard>
+          <div className="xl:col-span-2">
+            <ChartCard title="Habits" subtitle={t("Streaks and the last {n} days", { n: range })} icon={Repeat2}>
+              <HabitsInsight todayKey={todayKey} range={range} />
+            </ChartCard>
+          </div>
         </div>
 
         <SummaryPanel todayKey={todayKey} onAddToJournal={addToJournal} />

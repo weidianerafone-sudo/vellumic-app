@@ -1,6 +1,7 @@
 "use client";
 
 import { YearsAgo } from "@/components/journal/YearsAgo";
+import { HabitsTodayCard } from "@/components/goals/HabitParts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -111,6 +112,7 @@ export function Today({ store }: { store: VellumicStore }) {
         <div className="min-w-0 space-y-6">
           <GetStarted store={store} />
           <LabTodayCard store={store} />
+          <HabitsTodayCard todayKey={todayKey} />
           <YearsAgo dateKey={todayKey} journal={journal} events={events} />
           {/* Manage your day */}
           <section>

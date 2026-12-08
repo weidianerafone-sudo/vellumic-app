@@ -23,6 +23,7 @@ import {
   Settings,
   Sparkles,
   type LucideIcon,
+  Target,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
@@ -46,6 +47,7 @@ const TABS_RIGHT: Tab[] = [{ href: "/journal", label: "Journal", icon: BookOpen 
 const MENU: (Tab & { tone: string })[] = [
   { href: "/archive", label: "Archive", icon: Archive, tone: "var(--ev-personal)" },
   { href: "/insights", label: "Insights", icon: ChartColumn, tone: "var(--ev-work)" },
+  { href: "/goals", label: "Habits & Goals", icon: Target, tone: "var(--ev-health)" },
   { href: "/lab", label: "Lab", icon: FlaskConical, tone: "var(--ev-study)" },
   { href: "/reminders", label: "Reminders", icon: Bell, tone: "var(--ev-health)" },
   { href: "/search", label: "Search", icon: Search, tone: "var(--ev-work)" },

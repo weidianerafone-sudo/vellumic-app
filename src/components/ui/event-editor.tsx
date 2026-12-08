@@ -22,6 +22,7 @@ import {
   Pin,
   Plus,
   Repeat as RepeatIcon,
+  Target,
   Trash2,
   X,
 } from "lucide-react";
@@ -46,6 +47,7 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { TimePicker } from "@/components/ui/time-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PhotoField } from "@/components/ui/photo-field";
+import { useGoals } from "@/lib/goals-store";
 
 export type Draft = {
   id?: string;
@@ -59,6 +61,8 @@ export type Draft = {
   tags: string[];
   done: boolean;
   priority?: Priority;
+  /** Tasks: linked goal. */
+  goalId?: string;
   subtasks: Subtask[];
   /** New tasks only: "" = does not repeat. */
   repeat: Repeat | "";
@@ -134,6 +138,7 @@ export function draftFromEvent(e: CalEvent): Draft {
     tags: e.tags ?? [],
     done: !!e.done,
     priority: e.priority,
+    goalId: e.goalId,
     subtasks: e.subtasks ?? [],
     seriesId: e.seriesId,
     seriesRepeat: e.repeat,
@@ -158,6 +163,7 @@ export function draftToFields(d: Draft) {
     ...(task && {
       done: d.done,
       priority: d.priority,
+      goalId: d.goalId,
       // Empty steps are dropped.
       subtasks: d.subtasks.filter((x) => x.text.trim()).map((x) => ({ ...x, text: x.text.trim() })),
     }),
@@ -330,6 +336,7 @@ export function EventEditor({
 }) {
   const { t, locale } = useT();
   const [error, setError] = useState<string | null>(null);
+  const goalList = useGoals()?.goals ?? [];
   const [scope, setScope] = useState<DeleteScope>("one");
   const [askDelete, setAskDelete] = useState(false);
   // Photos uploaded in this dialog; removed again if the dialog is cancelled.
@@ -621,6 +628,26 @@ export function EventEditor({
                             </Pill>
                           ))}
                         </div>
+                      </Prop>
+                    )}
+
+                    {isTask && (goalList.length > 0 || d.goalId) && (
+                      <Prop icon={Target} label={t("Goal")}>
+                        <Select value={d.goalId ?? "none"} onValueChange={(v) => set("goalId", v === "none" ? undefined : v)}>
+                          <SelectTrigger aria-label={t("Goal")} className="h-10">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="none">{t("No goal")}</SelectItem>
+                            {goalList
+                              .filter((x) => !x.doneAt || x.id === d.goalId)
+                              .map((x) => (
+                                <SelectItem key={x.id} value={x.id}>
+                                  {x.title}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
                       </Prop>
                     )}
 

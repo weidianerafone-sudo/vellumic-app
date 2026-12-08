@@ -335,6 +335,99 @@ export type Database = {
         };
         Relationships: [];
       };
+      goals: {
+        Row: {
+          category: Category;
+          created_at: string;
+          done_at: string | null;
+          id: string;
+          notes: string | null;
+          target_date: string | null;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          category?: Category;
+          created_at?: string;
+          done_at?: string | null;
+          id?: string;
+          notes?: string | null;
+          target_date?: string | null;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category?: Category;
+          created_at?: string;
+          done_at?: string | null;
+          id?: string;
+          notes?: string | null;
+          target_date?: string | null;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      habit_checks: {
+        Row: {
+          created_at: string;
+          date: string;
+          habit_id: string;
+          user_id: string;
+        };
+        Insert: {
+          created_at?: string;
+          date: string;
+          habit_id: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          date?: string;
+          habit_id?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      habits: {
+        Row: {
+          archived: boolean;
+          category: Category;
+          created_at: string;
+          emoji: string | null;
+          id: string;
+          name: string;
+          sort: number;
+          updated_at: string;
+          user_id: string;
+        };
+        Insert: {
+          archived?: boolean;
+          category?: Category;
+          created_at?: string;
+          emoji?: string | null;
+          id?: string;
+          name: string;
+          sort?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          archived?: boolean;
+          category?: Category;
+          created_at?: string;
+          emoji?: string | null;
+          id?: string;
+          name?: string;
+          sort?: number;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       tasks: {
         Row: {
           category: Category;
@@ -342,6 +435,7 @@ export type Database = {
           date: string;
           done: boolean;
           end_time: string | null;
+          goal_id: string | null;
           id: string;
           notes: string | null;
           priority: string | null;
@@ -360,6 +454,7 @@ export type Database = {
           date: string;
           done?: boolean;
           end_time?: string | null;
+          goal_id?: string | null;
           id?: string;
           notes?: string | null;
           priority?: string | null;
@@ -378,6 +473,7 @@ export type Database = {
           date?: string;
           done?: boolean;
           end_time?: string | null;
+          goal_id?: string | null;
           id?: string;
           notes?: string | null;
           priority?: string | null;

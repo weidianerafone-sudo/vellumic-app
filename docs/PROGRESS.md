@@ -78,3 +78,10 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - `src/lib/memories.ts` finds journal days and archive items (moments, projects, findings) from the same date in earlier years; 29 Feb shows on 28 Feb in non-leap years. Tests: `src/lib/memories.test.ts`.
 - `YearsAgo` card (photo thumbnail, mood emoji or item icon, "N years ago · year") on Today and in the Journal sidebar (replaces the old same-day-of-month card). Hidden when there is nothing.
 - The i18n coverage test now also checks both texts in `t(cond ? "a" : "b")`.
+
+### 5 + 7. Habits & Goals — done
+- New page `/goals` ("Habits & Goals" / "Kebiasaan & Target"), in the side rail and the phone menu.
+- **Habits:** daily ticks for the last 7 days, current streak (today not ticked yet still keeps yesterday's run), best streak, this-week count, archive/restore, delete with Undo, starter suggestions. Streak grid (17 weeks, darker = more habits done). Today shows a "Habits" card to tick today (hidden until there is a habit). Insights has a "Habits" card (grid + each habit's streak and days done in the chosen range).
+- **Goals:** title, optional target date (days left / late), category, "why it matters". Progress = done linked tasks ÷ linked tasks, filled in automatically. Add tasks for a goal right on its card (plain-words input), or pick the goal in the task editor ("Goal" row). Mark as reached / reopen; delete keeps the tasks (they're just unlinked).
+- Database (`20261208120000_vellumic_habits_goals.sql`): `habits`, `habit_checks`, `goals`, `tasks.goal_id`. Owner-only RLS; composite foreign keys so a tick or a task can never point at someone else's habit or goal (checked in a rolled-back SQL test: other user sees 0 rows, linking to another user's goal/habit is refused, deleting a goal sets `goal_id` to null, deleting a habit removes its ticks). "Delete all data" also removes habits and goals.
+- Helpers + tests: `src/lib/habits.ts`, `src/lib/habits.test.ts`.

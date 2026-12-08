@@ -66,6 +66,8 @@ export type NewEvent = {
   /** Tasks: repeat until `repeatUntil` (creates one task per matching day). */
   repeat?: Repeat;
   repeatUntil?: DateKey;
+  /** Tasks: the goal it counts towards. */
+  goalId?: string;
   /** Archive items: photo path in storage. */
   imagePath?: string;
 };
@@ -537,6 +539,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sb().from("summaries").delete().not("id", "is", null),
       sb().from("lab_experiments").delete().not("id", "is", null),
       sb().from("lab_rules").delete().not("id", "is", null),
+      sb().from("habits").delete().not("id", "is", null),
+      sb().from("goals").delete().not("id", "is", null),
     ]);
     const tasks = await sb().from("tasks").delete().not("id", "is", null);
     const err = [...results, tasks].find((r) => r.error)?.error;

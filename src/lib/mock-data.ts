@@ -48,6 +48,8 @@ export type CalEvent = {
   /** Tasks only: copies made by one repeat setting share this id. */
   seriesId?: string;
   repeat?: Repeat;
+  /** Tasks only: the goal it counts towards. */
+  goalId?: string;
   /** Archive items: photo in the private storage bucket. */
   imagePath?: string;
 };

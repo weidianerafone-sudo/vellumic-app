@@ -56,6 +56,7 @@ export function taskToEvent(r: TableRow<"tasks">): CalEvent {
     subtasks: readSubtasks(r.subtasks),
     seriesId: r.series_id ?? undefined,
     repeat: r.repeat && REPEAT_IDS.includes(r.repeat) ? (r.repeat as Repeat) : undefined,
+    goalId: r.goal_id ?? undefined,
   };
 }
 
@@ -102,6 +103,7 @@ export function taskColumns(e: Partial<CalEvent>) {
     ...(e.subtasks !== undefined && { subtasks: e.subtasks as unknown as Json }),
     ...("seriesId" in e && { series_id: e.seriesId ?? null }),
     ...("repeat" in e && { repeat: e.repeat ?? null }),
+    ...("goalId" in e && { goal_id: e.goalId ?? null }),
   };
 }
 
