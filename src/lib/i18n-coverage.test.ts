@@ -44,6 +44,18 @@ function keysIn(src: string): string[] {
     const k = literal(src, m.index! + m[0].length);
     if (k) out.push(k);
   }
+  // t(cond ? "a" : "b", …): both branches are keys.
+  for (const m of src.matchAll(/(?<![\w.$])t\(\s*[\w.!=<>&|\s()[\]]+?\?\s*(["'])/g)) {
+    const at = m.index! + m[0].length - 1;
+    const a = literal(src, at);
+    if (a === null) continue;
+    out.push(a);
+    const rest = src.slice(at + a.length + 2).match(/^\s*:\s*/);
+    if (rest) {
+      const b = literal(src, at + a.length + 2 + rest[0].length);
+      if (b) out.push(b);
+    }
+  }
   for (const m of src.matchAll(/translate\(\s*[^,()]+(?:\([^)]*\))?\s*,\s*/g)) {
     const k = literal(src, m.index! + m[0].length);
     if (k) out.push(k);

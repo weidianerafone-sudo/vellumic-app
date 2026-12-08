@@ -1308,4 +1308,9 @@ export const ID: Record<string, string> = {
   // Quick add
   "Add a task, e.g. “tomorrow 3pm call”": "Tambah tugas, mis. “besok jam 3 rapat”",
   "Quick add, e.g. “jam 3 rapat tim”": "Tambah cepat, mis. “jam 3 rapat tim”",
+  // Memories
+  "On this day, years ago": "Hari ini, tahun lalu",
+  // Memories
+  "1 year ago": "1 tahun lalu",
+  "{n} years ago": "{n} tahun lalu",
 };

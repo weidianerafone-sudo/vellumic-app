@@ -73,3 +73,8 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 ### 4. Add tasks in plain words — done
 - `src/lib/quick-parse.ts` (no AI, Indonesian + English): today/besok/lusa, weekdays, "jumat depan", "jumat minggu depan", "next friday", "in 3 days" / "3 hari lagi", "minggu depan", "24 des", "dec 31", "25/12", "tgl 20"; times "jam 3" (1–6 = afternoon), pagi/siang/sore/malam, 9am/3pm, 14.30, noon; ranges "14.30-16", "9-10am", "jam 9 sampai 11"; repeats tiap hari / hari kerja / minggu / bulan / tiap senin / every friday. Tests: `src/lib/quick-parse.test.ts`.
 - `SmartTaskInput` shows a preview (title, day, time, repeat) before saving. Used in Today's task add and the calendar day sheet.
+
+### 6. On this day, years ago — done
+- `src/lib/memories.ts` finds journal days and archive items (moments, projects, findings) from the same date in earlier years; 29 Feb shows on 28 Feb in non-leap years. Tests: `src/lib/memories.test.ts`.
+- `YearsAgo` card (photo thumbnail, mood emoji or item icon, "N years ago · year") on Today and in the Journal sidebar (replaces the old same-day-of-month card). Hidden when there is nothing.
+- The i18n coverage test now also checks both texts in `t(cond ? "a" : "b")`.

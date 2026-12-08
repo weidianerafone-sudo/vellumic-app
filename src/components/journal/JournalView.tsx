@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { YearsAgo } from "./YearsAgo";
 import {
   BookOpen,
   CalendarDays,
@@ -12,7 +13,6 @@ import {
   CircleCheck,
   CloudAlert,
   Flame,
-  History,
   LayoutTemplate,
   LoaderCircle,
   NotebookPen,
@@ -176,7 +176,7 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
               )}
             </Card>
 
-            <OnThisDay dateKey={dateKey} journal={journal} onPick={setDateKey} />
+            <YearsAgo dateKey={dateKey} journal={journal} events={events} onPickDay={setDateKey} />
             <PastEntries journal={journal} todayKey={todayKey} dateKey={dateKey} onPick={setDateKey} />
           </aside>
         </div>
@@ -584,39 +584,6 @@ function MonthCard({
       <p className="mt-3 text-center text-xs text-muted">
         {t(written === 1 ? "{n} day written this month" : "{n} days written this month", { n: written })}
       </p>
-    </Card>
-  );
-}
-
-/** Entries from the same day of earlier months and years. */
-function OnThisDay({
-  dateKey,
-  journal,
-  onPick,
-}: {
-  dateKey: DateKey;
-  journal: Record<DateKey, JournalEntry>;
-  onPick: (k: DateKey) => void;
-}) {
-  const past = Object.keys(journal)
-    .filter((k) => k < dateKey && k.slice(8) === dateKey.slice(8) && journal[k]?.excerpt)
-    .sort()
-    .reverse()
-    .slice(0, 3);
-  const { t } = useT();
-  if (!past.length) return null;
-  return (
-    <Card title={t("On this day")} icon={History}>
-      <ul className="space-y-2">
-        {past.map((k) => (
-          <li key={k}>
-            <button type="button" onClick={() => onPick(k)} className="w-full rounded-2xl bg-panel p-3 text-left transition-colors hover:bg-brand-soft">
-              <span className="block text-[11px] font-bold uppercase tracking-wider text-muted">{shortDate(k)}</span>
-              <span className="mt-0.5 line-clamp-2 block text-sm">{journal[k]!.excerpt}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
     </Card>
   );
 }
