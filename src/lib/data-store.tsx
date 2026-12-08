@@ -541,6 +541,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       sb().from("lab_rules").delete().not("id", "is", null),
       sb().from("habits").delete().not("id", "is", null),
       sb().from("goals").delete().not("id", "is", null),
+      sb().from("user_tags").delete().not("name", "is", null),
     ]);
     const tasks = await sb().from("tasks").delete().not("id", "is", null);
     const err = [...results, tasks].find((r) => r.error)?.error;

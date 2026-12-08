@@ -3,6 +3,7 @@
 import { YearsAgo } from "@/components/journal/YearsAgo";
 import { HabitsTodayCard } from "@/components/goals/HabitParts";
 import { usePeriodShortcuts } from "@/lib/shortcuts";
+import { TagChip } from "@/components/ui/tag-chip";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -221,8 +222,8 @@ export function Today({ store }: { store: VellumicStore }) {
               </ul>
               {dayTags.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-x-5 gap-y-1 border-t border-line pt-3 text-xs text-muted">
-                  {dayTags.map((t) => (
-                    <span key={t}>#{t.toLowerCase().replace(/\s+/g, "")}</span>
+                  {dayTags.map((tag) => (
+                    <TagChip key={tag} name={tag} variant="hash" />
                   ))}
                 </div>
               )}

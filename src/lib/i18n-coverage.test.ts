@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ID } from "./i18n-id";
+import { CATEGORIES, MOODS, PRIORITIES, TAGS } from "./mock-data";
 
 /** Texts that are the same in both languages on purpose (brand names, codes). */
 const SAME = new Set(["Vellumic", "Gemini", "JSON", ".ics", "PNG", "Email", "OK"]);
@@ -76,6 +77,11 @@ describe("Indonesian translations", () => {
   it("has a translation for every t() text", () => {
     const missing = [...all].filter(([k]) => /[A-Za-z]/.test(k) && !SAME.has(k) && !(k in ID)).map(([k, f]) => `${k}  (${f.split(/[\\/]src[\\/]/)[1]})`);
     expect(missing).toEqual([]);
+  });
+
+  it("translates the built-in labels shown with t(variable)", () => {
+    const labels = [...TAGS, ...CATEGORIES.map((c) => c.label), ...MOODS.map((m) => m.label), ...PRIORITIES.map((x) => x.label)];
+    expect(labels.filter((k) => !(k in ID))).toEqual([]);
   });
 
   it("keeps every {placeholder}", () => {

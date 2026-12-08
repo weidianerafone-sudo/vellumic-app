@@ -74,6 +74,8 @@ import {
 import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { TagChip } from "@/components/ui/tag-chip";
+import { useTags } from "@/lib/tags-store";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
@@ -188,6 +190,8 @@ export function EventManager(p: EventManagerProps) {
   const coarse = useCoarsePointer();
   const [query, setQuery] = useState("");
   const [tags, setTags] = useState<string[]>([]);
+  const tagInfo = useTags()?.tags;
+  const tagNames = tagInfo ? tagInfo.map((x) => x.name) : TAGS;
   const [draft, setDraft] = useState<Draft | null>(null);
   const [hover, setHover] = useState<{ e: CalEvent; rect: DOMRect } | null>(null);
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
@@ -650,14 +654,14 @@ export function EventManager(p: EventManagerProps) {
             <FilterMenu label={t("Tags")} icon={Tag} count={tags.length}>
               <DropdownMenuLabel>{t("Only with tag")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {TAGS.map((tag) => (
+              {tagNames.map((tag) => (
                 <DropdownMenuCheckboxItem
                   key={tag}
                   checked={tags.includes(tag)}
                   onCheckedChange={(on) => setTags((prev) => (on ? [...prev, tag] : prev.filter((x) => x !== tag)))}
                   onSelect={(e) => e.preventDefault()}
                 >
-                  {tag}
+                  <TagChip name={tag} />
                 </DropdownMenuCheckboxItem>
               ))}
             </FilterMenu>
@@ -931,9 +935,7 @@ function HoverCard({ e, rect }: { e: CalEvent; rect: DOMRect }) {
         {!!e.tags?.length && (
           <div className="flex flex-wrap gap-1">
             {e.tags.map((tag) => (
-              <Badge key={tag} variant="outline" className="h-5 px-2 text-[10px]">
-                {tag}
-              </Badge>
+              <TagChip key={tag} name={tag} />
             ))}
           </div>
         )}
@@ -1894,9 +1896,7 @@ function ListView({
                           {t(categoryOf(e.category).label)}
                         </span>
                         {e.tags?.map((tag) => (
-                          <Badge key={tag} variant="outline" className="h-5 px-2 text-[10px]">
-                            {tag}
-                          </Badge>
+                          <TagChip key={tag} name={tag} />
                         ))}
                       </div>
                     </div>

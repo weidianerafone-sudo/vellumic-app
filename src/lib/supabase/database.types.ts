@@ -488,11 +488,37 @@ export type Database = {
         };
         Relationships: [];
       };
+      user_tags: {
+        Row: {
+          color: string | null;
+          created_at: string;
+          hidden: boolean;
+          name: string;
+          user_id: string;
+        };
+        Insert: {
+          color?: string | null;
+          created_at?: string;
+          hidden?: boolean;
+          name: string;
+          user_id?: string;
+        };
+        Update: {
+          color?: string | null;
+          created_at?: string;
+          hidden?: boolean;
+          name?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: { [_ in never]: never };
     Functions: {
       delete_my_account: { Args: Record<PropertyKey, never>; Returns: undefined };
       create_calendar_feed: { Args: Record<PropertyKey, never>; Returns: string };
+      rename_tag: { Args: { p_old: string; p_new: string }; Returns: number };
+      delete_tag: { Args: { p_name: string }; Returns: number };
       calendar_feed: {
         Args: { p_token: string };
         Returns: {

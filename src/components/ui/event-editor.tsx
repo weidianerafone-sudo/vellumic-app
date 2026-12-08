@@ -48,6 +48,8 @@ import { TimePicker } from "@/components/ui/time-picker";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PhotoField } from "@/components/ui/photo-field";
 import { useGoals } from "@/lib/goals-store";
+import { useTags } from "@/lib/tags-store";
+import { cleanTagName, tagLabel, TAG_COLORS } from "@/lib/tags";
 
 export type Draft = {
   id?: string;
@@ -206,6 +208,53 @@ function Pill({ on, onClick, children, color }: { on: boolean; onClick: () => vo
   );
 }
 
+/** "+ Tag" button that turns into a small field for a new tag. */
+function NewTagInput({ onAdd }: { onAdd: (name: string) => void }) {
+  const { t } = useT();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  if (!open)
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="inline-flex h-8 items-center gap-1 rounded-full border border-dashed border-line px-3 text-xs font-semibold text-muted transition-colors hover:border-faint hover:text-ink"
+      >
+        <Plus className="size-3.5" />
+        {t("New tag")}
+      </button>
+    );
+  const commit = () => {
+    const name = cleanTagName(value);
+    if (name) onAdd(name);
+    setValue("");
+    setOpen(false);
+  };
+  return (
+    <input
+      autoFocus
+      value={value}
+      maxLength={40}
+      onChange={(e) => setValue(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          setValue("");
+          setOpen(false);
+        }
+      }}
+      placeholder={t("Tag name")}
+      aria-label={t("New tag")}
+      className="h-8 w-32 rounded-full border border-brand/50 bg-surface px-3 text-base outline-none sm:text-xs"
+    />
+  );
+}
+
 // ------------------------------------------------------------------ checklist
 
 function Checklist({ items, onChange, t }: { items: Subtask[]; onChange: (v: Subtask[]) => void; t: T }) {
@@ -337,6 +386,8 @@ export function EventEditor({
   const { t, locale } = useT();
   const [error, setError] = useState<string | null>(null);
   const goalList = useGoals()?.goals ?? [];
+  const tagsStore = useTags();
+  const tagOptions = tagsStore ? tagsStore.tags.filter((x) => !x.locked).map((x) => x.name) : TAGS;
   const [scope, setScope] = useState<DeleteScope>("one");
   const [askDelete, setAskDelete] = useState(false);
   // Photos uploaded in this dialog; removed again if the dialog is cancelled.
@@ -663,14 +714,26 @@ export function EventEditor({
 
                     <Prop icon={Hash} label={t("Tags")} top>
                       <div className="flex flex-wrap gap-1.5 py-0.5">
-                        {TAGS.map((tag) => {
+                        {[...new Set([...tagOptions, ...d.tags])].map((tag) => {
                           const on = d.tags.includes(tag);
+                          const color = tagsStore?.colorOf(tag);
                           return (
-                            <Pill key={tag} on={on} onClick={() => set("tags", on ? d.tags.filter((x) => x !== tag) : [...d.tags, tag])}>
-                              {t(tag)}
+                            <Pill
+                              key={tag}
+                              on={on}
+                              color={color ? TAG_COLORS[color] : undefined}
+                              onClick={() => set("tags", on ? d.tags.filter((x) => x !== tag) : [...d.tags, tag].slice(0, 20))}
+                            >
+                              {tagLabel(tag, t)}
                             </Pill>
                           );
                         })}
+                        <NewTagInput
+                          onAdd={(name) => {
+                            if (!d.tags.includes(name)) set("tags", [...d.tags, name].slice(0, 20));
+                            void tagsStore?.addTag(name);
+                          }}
+                        />
                       </div>
                     </Prop>
 

@@ -4,6 +4,7 @@ import { AppMain } from "@/components/shell/AppMain";
 import { DataProvider } from "@/lib/data-store";
 import { LabProvider } from "@/lib/lab-store";
 import { GoalsProvider } from "@/lib/goals-store";
+import { TagsProvider } from "@/lib/tags-store";
 import { RuleNudge } from "@/components/lab/LabWidgets";
 import { ReminderScheduler } from "@/components/reminders/ReminderScheduler";
 import { Toaster } from "@/lib/toast";
@@ -15,17 +16,19 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <DataProvider>
       <LabProvider>
         <GoalsProvider>
-          <ReminderScheduler />
-          <div className="flex h-dvh bg-canvas text-ink md:p-3 lg:p-4">
-            <div className="flex min-w-0 flex-1 overflow-hidden bg-surface md:rounded-3xl md:border md:border-line md:shadow-[0_20px_50px_-20px_rgb(0_0_0/0.25)]">
-              <IconRail />
-              <AppMain>{children}</AppMain>
+          <TagsProvider>
+            <ReminderScheduler />
+            <div className="flex h-dvh bg-canvas text-ink md:p-3 lg:p-4">
+              <div className="flex min-w-0 flex-1 overflow-hidden bg-surface md:rounded-3xl md:border md:border-line md:shadow-[0_20px_50px_-20px_rgb(0_0_0/0.25)]">
+                <IconRail />
+                <AppMain>{children}</AppMain>
+              </div>
+              <MobileTabBar />
             </div>
-            <MobileTabBar />
-          </div>
-          <RuleNudge />
-          <CommandLayer />
-          <Toaster />
+            <RuleNudge />
+            <CommandLayer />
+            <Toaster />
+          </TagsProvider>
         </GoalsProvider>
       </LabProvider>
     </DataProvider>

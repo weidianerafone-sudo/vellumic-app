@@ -23,6 +23,7 @@ import {
   Trash2,
   UserRound,
   type LucideIcon,
+  Tag,
 } from "lucide-react";
 import { signOut, useVellumicData, type VellumicStore } from "@/lib/data-store";
 import { createClient } from "@/lib/supabase/client";
@@ -33,6 +34,7 @@ import { useInstall } from "@/lib/pwa";
 import { cn } from "@/lib/utils";
 import { PageHeader, PageSkeleton, btnPrimary, btnSecondary } from "@/components/shell/ui";
 import { CalendarFeed } from "./CalendarFeed";
+import { TagsManager } from "./TagsManager";
 import { ThemePicker } from "@/components/shell/ThemeControls";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 import { PasswordField } from "@/components/account/PasswordField";
@@ -47,6 +49,7 @@ const SECTIONS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: "profile", label: "Profile", icon: UserRound },
   { id: "security", label: "Sign-in & security", icon: KeyRound },
   { id: "preferences", label: "Preferences", icon: Palette },
+  { id: "tags", label: "Tags", icon: Tag },
   { id: "connections", label: "Connections", icon: Plug },
   { id: "data", label: "Your data", icon: Database },
   { id: "danger", label: "Danger zone", icon: ShieldAlert },
@@ -169,6 +172,9 @@ function Settings({ store }: { store: VellumicStore }) {
           <ProfileSection store={store} t={t} />
           <SecuritySection store={store} t={t} />
           <PreferencesSection t={t} />
+          <Section id="tags" icon={Tag} title={t("Tags")} description={t("Add, rename, delete or colour tags. Changes apply to every item.")}>
+            <TagsManager />
+          </Section>
           <ConnectionsSection store={store} t={t} />
           <DataSection store={store} t={t} />
           <DangerSection store={store} t={t} />
@@ -580,10 +586,14 @@ function DataSection({ store, t }: { store: VellumicStore; t: T }) {
 
   async function exportData() {
     // Saved AI reviews live in their own table; include them so the export is complete.
-    const { data: reviews } = await createClient()
-      .from("summaries")
-      .select("period, start_date, end_date, headline, summary, highlights, mood_trend, next_focus, item_count, updated_at")
-      .order("start_date");
+    const sb = createClient();
+    const [{ data: reviews }, { data: habits }, { data: habitChecks }, { data: goals }, { data: tags }] = await Promise.all([
+      sb.from("summaries").select("period, start_date, end_date, headline, summary, highlights, mood_trend, next_focus, item_count, updated_at").order("start_date"),
+      sb.from("habits").select("id, name, emoji, category, archived, created_at").order("sort"),
+      sb.from("habit_checks").select("habit_id, date").order("date"),
+      sb.from("goals").select("id, title, notes, target_date, category, done_at, created_at").order("created_at"),
+      sb.from("user_tags").select("name, color, hidden"),
+    ]);
     const blob = new Blob(
       [
         JSON.stringify(
@@ -593,6 +603,10 @@ function DataSection({ store, t }: { store: VellumicStore; t: T }) {
             events: store.events,
             journal: store.journal,
             aiReviews: reviews ?? [],
+            habits: habits ?? [],
+            habitChecks: habitChecks ?? [],
+            goals: goals ?? [],
+            tags: tags ?? [],
           },
           null,
           2,

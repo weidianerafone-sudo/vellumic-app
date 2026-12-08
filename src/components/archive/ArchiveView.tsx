@@ -34,6 +34,7 @@ import { Button } from "@/components/ui/button";
 import { EventEditor, draftFromEvent, draftToFields, newDraft, type Draft } from "@/components/ui/event-editor";
 import { StoredImage } from "@/components/ui/photo-field";
 import { PageSkeleton } from "@/components/shell/ui";
+import { TagChip } from "@/components/ui/tag-chip";
 
 // Kept so other pages can import the panel from here too.
 export { SummaryPanel };
@@ -586,7 +587,7 @@ function ItemCard({ e, matched, fresh, onOpen, onDelete, onPin }: ItemProps) {
         {!!e.tags?.length && (
           <span className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
             {e.tags.map((tag) => (
-              <span key={tag}>#{tag.toLowerCase().replace(/\s+/g, "")}</span>
+              <TagChip key={tag} name={tag} variant="hash" />
             ))}
           </span>
         )}

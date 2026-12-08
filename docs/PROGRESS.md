@@ -91,3 +91,10 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - **N** new task · **T** today · **← →** previous/next period (calendar month/week/day, journal day, Today's day) · **/** search · **?** list of shortcuts.
 - Shortcuts don't fire while typing (inputs, text areas, editors, menus), while a dialog/sheet is open, during IME composition, or with Ctrl/Cmd/Alt (browser shortcuts like Ctrl+T keep working). Logic + tests: `src/lib/shortcuts.ts`, `src/lib/shortcuts.test.ts`.
 - Checked in the browser: arrows/T reach the page, typing "nt/?" in a field triggers nothing, arrows are ignored while a dialog is open, palette filters and runs commands with Enter (EN + ID, desktop + phone width).
+
+### 9. Manage tags — done
+- Settings → **Tags**: add your own tags, pick a colour (9 colours + none), rename, delete (with "Remove from N items?" confirm). Rename and delete apply to every task, log and archive item at once; renaming onto an existing tag merges them. The Life Lab tag is locked.
+- Tags show their colour everywhere (calendar badges and filter, archive cards, Today). The task editor offers all your tags and has "+ New tag".
+- Built-in tags removed or renamed by the user are no longer suggested. Built-in tag names are now translated (Urgent → Mendesak …); the i18n test checks built-in tags, categories, moods and priorities too.
+- Database (`20261208130000_vellumic_tags.sql`): `user_tags` (owner-only RLS) and `rename_tag` / `delete_tag` (SECURITY INVOKER, so RLS limits them to the caller's rows). Rolled-back SQL test: order kept, no duplicates, colour moves with the name, another user changes 0 rows, anon is refused.
+- JSON export now also includes habits, habit ticks, goals and tags; "Delete all data" removes tags too.
