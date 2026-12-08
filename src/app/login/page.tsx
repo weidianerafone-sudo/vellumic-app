@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { SignIn1 } from "@/components/ui/modern-stunning-sign-in";
 
-export const metadata = { title: "Sign in · Vellumic" };
+export const metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (

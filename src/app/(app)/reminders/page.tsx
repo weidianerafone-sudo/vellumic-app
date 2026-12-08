@@ -1,6 +1,6 @@
 import { RemindersView } from "@/components/reminders/RemindersView";
 
-export const metadata = { title: "Reminders · Vellumic" };
+export const metadata = { title: "Reminders" };
 
 export default function RemindersPage() {
   return <RemindersView />;

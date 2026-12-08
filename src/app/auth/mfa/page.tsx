@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { MfaChallenge } from "@/components/account/MfaChallenge";
 
-export const metadata = { title: "Two-step sign-in · Vellumic" };
+export const metadata = { title: "Two-step sign-in" };
 
 export default function MfaPage() {
   return (

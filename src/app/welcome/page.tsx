@@ -1,11 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Landing } from "@/components/landing/Landing";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, shareMeta } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Vellumic · Calendar, journal and archive in one calm place",
-  description:
-    "Plan your days, write a short daily journal and keep the moments, projects and findings worth remembering. Free, private and works on every device.",
+  title: { absolute: `${SITE_NAME} · ${SITE_TAGLINE}` },
+  description: SITE_DESCRIPTION,
+  alternates: { canonical: "/welcome" },
+  robots: { index: true, follow: true },
+  ...shareMeta("/welcome", `${SITE_NAME} · ${SITE_TAGLINE}`, SITE_DESCRIPTION),
 };
 
 export default function WelcomePage() {

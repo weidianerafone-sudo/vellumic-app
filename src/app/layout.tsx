@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { THEME_INIT_SCRIPT } from "@/lib/theme-script";
 import { AppBoot } from "@/components/shell/AppBoot";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, shareMeta, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const jakarta = Plus_Jakarta_Sans({
@@ -10,9 +11,15 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Vellumic",
-  description: "Your calendar, daily journal and personal archive in one calm place.",
-  applicationName: "Vellumic",
+  metadataBase: new URL(siteUrl()),
+  title: { default: SITE_NAME, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: ["calendar", "journal", "diary", "archive", "habit tracker", "planner", "kalender", "jurnal harian"],
+  creator: SITE_NAME,
+  ...shareMeta("/", `${SITE_NAME} · ${SITE_TAGLINE}`, SITE_DESCRIPTION),
+  // Private app pages: not for search engines (the public pages opt back in).
+  robots: { index: false, follow: false },
   appleWebApp: { capable: true, title: "Vellumic", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
 };

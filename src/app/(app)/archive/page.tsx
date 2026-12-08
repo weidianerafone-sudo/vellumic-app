@@ -1,6 +1,6 @@
 import { ArchiveView } from "@/components/archive/ArchiveView";
 
-export const metadata = { title: "Archive · Vellumic" };
+export const metadata = { title: "Archive" };
 
 export default function ArchivePage() {
   return <ArchiveView />;

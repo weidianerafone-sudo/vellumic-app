@@ -126,3 +126,10 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - Every screen re-renders right away when a setting changes (`useT()` also listens to these preferences).
 - Tests: `src/lib/cal-prefs.test.ts` (cleaning, region defaults, 12/24h formatting, zone wall-clock, week math, rotated weekday names).
 - Not changed: the text of closed-app push notifications is written by the server and still uses 24-hour times.
+
+### 14. SEO — done
+- **Share picture**: `src/app/opengraph-image.tsx` (1200×630, built at build time) shows the logo, tagline and a small "Today" card; used for Open Graph and Twitter cards.
+- **`/robots.txt`** (`src/app/robots.ts`): only `/welcome` and `/privacy` are open to search engines; app pages, `/api`, `/auth`, `/print`, `/login` are disallowed. **`/sitemap.xml`** (`src/app/sitemap.ts`) lists the two public pages with EN/ID alternates.
+- **Metadata**: one place for site name/description/address (`src/lib/site.ts`); title template "`%s · Vellumic`" (page titles shortened); `metadataBase`; canonical links on the public pages; private pages carry `noindex, nofollow`; keywords in EN and ID.
+- The proxy lets robots.txt, sitemap.xml and the share image load without signing in.
+- Site address: `NEXT_PUBLIC_SITE_URL` if set (custom domain), otherwise Vercel's production address, otherwise localhost.

@@ -1,8 +1,13 @@
+import type { Metadata } from "next";
+import { shareMeta } from "@/lib/site";
 import { PrivacyPolicy } from "@/components/legal/PrivacyPolicy";
 
-export const metadata = {
-  title: "Privacy Policy · Vellumic",
+export const metadata: Metadata = {
+  title: "Privacy Policy",
   description: "How Vellumic collects, uses and protects your information.",
+  alternates: { canonical: "/privacy" },
+  robots: { index: true, follow: true },
+  ...shareMeta("/privacy", "Privacy Policy · Vellumic", "How Vellumic collects, uses and protects your information."),
 };
 
 /**
