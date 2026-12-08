@@ -1449,4 +1449,18 @@ export const ID: Record<string, string> = {
   "Preview": "Pratinjau",
   "Last 30 days": "30 hari terakhir",
   "This year": "Tahun ini",
+  // Page titles
+  "Ask AI": "Tanya AI",
+  "Journal export": "Ekspor jurnal",
+  "Calendar, journal and archive in one calm place": "Kalender, jurnal, dan arsip di satu tempat yang tenang",
+  // Privacy additions
+  "Also your habits and the days you ticked them, your goals, and your own tags and their colours.": "Juga kebiasaanmu beserta hari-hari yang kamu centang, targetmu, serta tag buatanmu dan warnanya.",
+  "Reminders when the app is closed (optional).": "Pengingat saat aplikasi tertutup (opsional).",
+  "If you turn this on, we store your browser's push subscription (a web address and keys from your browser maker), your reminder settings, time zone and language, so we can send due reminders. The reminder text (for example a task title) passes through your browser maker's push service (such as Google, Apple or Mozilla). Turning it off deletes the subscription.": "Jika kamu menyalakannya, kami menyimpan langganan push dari browsermu (alamat web dan kunci dari pembuat browser), pengaturan pengingat, zona waktu, dan bahasa, agar kami bisa mengirim pengingat tepat waktu. Teks pengingat (misalnya judul tugas) melewati layanan push milik pembuat browsermu (seperti Google, Apple, atau Mozilla). Mematikannya akan menghapus langganan tersebut.",
+  "Calendar subscription link (optional).": "Link langganan kalender (opsional).",
+  "If you make one, we store only a scrambled (hashed) version of its secret code. Anyone who has the link can read your tasks, logs and archive items in a calendar app, so keep it private. You can replace it or turn it off at any time in Settings.": "Jika kamu membuatnya, kami hanya menyimpan versi acak (hash) dari kode rahasianya. Siapa pun yang punya link itu bisa membaca tugas, log, dan item arsipmu di aplikasi kalender, jadi jaga kerahasiaannya. Kamu bisa menggantinya atau mematikannya kapan saja di Pengaturan.",
+  "Two-step sign-in (optional).": "Masuk dua langkah (opsional).",
+  "If you turn it on, our authentication provider stores the secret for your authenticator app. We never see your codes.": "Jika kamu menyalakannya, penyedia autentikasi kami menyimpan kunci rahasia untuk aplikasi autentikatormu. Kami tidak pernah melihat kode-kodemu.",
+  "Your browser maker's push service": "Layanan push pembuat browsermu",
+  "delivers reminders when the app is closed, only if you turn this on.": "mengirim pengingat saat aplikasi tertutup, hanya jika kamu menyalakannya.",
 };

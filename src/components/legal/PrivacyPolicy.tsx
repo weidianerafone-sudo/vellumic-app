@@ -8,7 +8,7 @@ import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/shell/LanguageSwitch";
 
 /** Date the policy text last changed (local time, formatted per language). */
-const UPDATED = new Date(2026, 11, 7);
+const UPDATED = new Date(2026, 11, 8);
 
 const TOC: [id: string, label: string][] = [
   ["overview", "Overview"],
@@ -132,7 +132,24 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
                 <strong>{t("Content you create.")}</strong>{" "}
                 {t(
                   "Calendar events and tasks (titles, dates, times, descriptions, tags, categories), daily log entries, journal entries and moods, and archive items such as moments, projects and findings.",
+                )}{" "}
+                {t("Also your habits and the days you ticked them, your goals, and your own tags and their colours.")}
+              </p>
+              <p>
+                <strong>{t("Reminders when the app is closed (optional).")}</strong>{" "}
+                {t(
+                  "If you turn this on, we store your browser's push subscription (a web address and keys from your browser maker), your reminder settings, time zone and language, so we can send due reminders. The reminder text (for example a task title) passes through your browser maker's push service (such as Google, Apple or Mozilla). Turning it off deletes the subscription.",
                 )}
+              </p>
+              <p>
+                <strong>{t("Calendar subscription link (optional).")}</strong>{" "}
+                {t(
+                  "If you make one, we store only a scrambled (hashed) version of its secret code. Anyone who has the link can read your tasks, logs and archive items in a calendar app, so keep it private. You can replace it or turn it off at any time in Settings.",
+                )}
+              </p>
+              <p>
+                <strong>{t("Two-step sign-in (optional).")}</strong>{" "}
+                {t("If you turn it on, our authentication provider stores the secret for your authenticator app. We never see your codes.")}
               </p>
               <p>
                 <strong>{t("Technical information.")}</strong>{" "}
@@ -185,6 +202,9 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
                 </li>
                 <li>
                   <strong>Google (Gemini API)</strong>: {t("AI search and summaries, only when you use them.")}
+                </li>
+                <li>
+                  <strong>{t("Your browser maker's push service")}</strong>: {t("delivers reminders when the app is closed, only if you turn this on.")}
                 </li>
               </ul>
               <p>

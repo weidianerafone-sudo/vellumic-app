@@ -103,3 +103,8 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - Toolbar above the journal text: **bold**, *italic*, heading, bulleted list, numbered list (+ Ctrl/Cmd+B, Ctrl/Cmd+I; with no selection they format the word under the caret and toggle back). Enter continues a list; Enter on an empty item ends it. "Write / Preview" switch shows the formatted text.
 - Stored as simple Markdown in the same `content` column (old entries keep working). Rendering is done from parsed data, never as HTML, so nothing typed can run as code (`src/lib/markdown.ts`, tests in `src/lib/markdown.test.ts`). Previews, search, "years ago", word counts and the palette show the text without the marks.
 - **Export as PDF** (button in the Journal header): pick This month / Last 30 days / This year / Everything or any From–To range → opens `/print/journal?from=…&to=…` in a new tab: clean layout with name, range, counts, each day's mood, photo and formatted text; "Print / Save as PDF" uses the browser's print dialog (so Indonesian text and emoji come out right). The toolbar is hidden when printing.
+
+### 11. Bilingual titles + privacy — done (contact email still needed)
+- Browser tab titles follow the chosen language and switch at once (`src/lib/page-titles.ts`, applied in `AppBoot`); page metadata stays English for search engines. Test checks every title has Indonesian.
+- Privacy policy (already bilingual) now also covers habits/goals/tags, push reminders, the calendar link, two-step sign-in, and the browser push service as a provider. "Last updated" → 8 Dec 2026.
+- **Still open:** `CONTACT_EMAIL` in `src/app/privacy/page.tsx` is a placeholder (`privacy@your-domain.com`) — waiting for the owner's address.
