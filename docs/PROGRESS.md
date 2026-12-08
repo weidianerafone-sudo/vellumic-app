@@ -69,3 +69,7 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - URL: `/api/calendar/<token>.ics` (no sign-in, `Cache-Control: private, no-store`). Items from a year back to a year ahead.
 - Table `calendar_feeds` keeps only a SHA-256 hash of the token. `calendar_feed(token)` (SECURITY DEFINER, callable by anon) returns only the token owner's tasks, logs and archive items — checked with SQL: owner gets all 218 of their items, a wrong token gets 0, nobody else's rows leak. No service role key is used.
 - The plain link is shown only on the device that made it (kept in that browser); other devices see "on" and can make a new link.
+
+### 4. Add tasks in plain words — done
+- `src/lib/quick-parse.ts` (no AI, Indonesian + English): today/besok/lusa, weekdays, "jumat depan", "jumat minggu depan", "next friday", "in 3 days" / "3 hari lagi", "minggu depan", "24 des", "dec 31", "25/12", "tgl 20"; times "jam 3" (1–6 = afternoon), pagi/siang/sore/malam, 9am/3pm, 14.30, noon; ranges "14.30-16", "9-10am", "jam 9 sampai 11"; repeats tiap hari / hari kerja / minggu / bulan / tiap senin / every friday. Tests: `src/lib/quick-parse.test.ts`.
+- `SmartTaskInput` shows a preview (title, day, time, repeat) before saving. Used in Today's task add and the calendar day sheet.

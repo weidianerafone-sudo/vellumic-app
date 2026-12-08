@@ -8,6 +8,7 @@
  * - week/day views draw events by their real start and end time,
  * - colours follow the Vellumic category colours and the black/white theme.
  */
+import { SmartTaskInput, smartToNewEvent, type SmartTask } from "@/components/ui/smart-task-input";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { endOf } from "@/lib/time";
@@ -764,7 +765,7 @@ export function EventManager(p: EventManagerProps) {
         onNew={() => p.dayKey && openCreate(p.dayKey)}
         onOpen={openEdit}
         onToggleDone={(e) => p.onEventUpdate(e.id, { done: !e.done })}
-        onQuickAdd={(title) => p.dayKey && p.onEventCreate(p.dayKey, { title, kind: "tasks", category: "work" })}
+        onQuickAdd={(task) => p.onEventCreate(task.date, smartToNewEvent(task, "work"))}
         onSetMood={(m) => p.dayKey && p.onSetMood?.(p.dayKey, m)}
         onMoveItem={(e, date) => {
           if (date === e.date) return;
@@ -1582,12 +1583,11 @@ function DaySheet({
   onNew: () => void;
   onOpen: (e: CalEvent) => void;
   onToggleDone: (e: CalEvent) => void;
-  onQuickAdd: (title: string) => void;
+  onQuickAdd: (task: SmartTask) => void;
   onSetMood: (m: Mood) => void;
   onMoveItem: (e: CalEvent, date: DateKey) => void;
 }) {
   const open = dayKey !== null;
-  const [quick, setQuick] = useState("");
   // Swipe right to close, like other phone panels.
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const { t, locale } = useT();
@@ -1745,25 +1745,16 @@ function DaySheet({
                   </p>
                 )}
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const title = quick.trim();
-                    if (!title) return;
-                    onQuickAdd(title);
-                    setQuick("");
-                  }}
-                  className="mt-2 flex items-center gap-2 rounded-xl border border-dashed border-line px-3 focus-within:border-brand"
-                >
-                  <Plus className="size-4 text-muted" />
-                  <input
-                    value={quick}
-                    onChange={(e) => setQuick(e.target.value)}
-                    placeholder={t("Quick add a task, press Enter")}
-                    aria-label={t("Quick add a task")}
-                    className="h-10 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
+{dayKey && (
+                  <SmartTaskInput
+                    className="mt-2"
+                    defaultDate={dayKey}
+                    todayKey={todayKey}
+                    placeholder={t("Quick add, e.g. “jam 3 rapat tim”")}
+                    ariaLabel={t("Quick add a task")}
+                    onSubmit={onQuickAdd}
                   />
-                </form>
+                )}
               </section>
 
               {/* Mood + journal */}

@@ -16,6 +16,8 @@ import {
 } from "@/lib/mock-data";
 import { KIND_ICON } from "./EventPill";
 import { useT } from "@/lib/i18n";
+import type { DateKey } from "@/lib/dates";
+import { SmartTaskInput, type SmartTask } from "@/components/ui/smart-task-input";
 
 const ARCHIVE_LABEL = { moments: "Moment", projects: "Project", findings: "Finding" } as const;
 
@@ -28,12 +30,17 @@ export function DayDetails({
   onAddTask,
   onAddLog,
   onSetMood,
+  dayKey,
+  todayKey,
 }: {
+  /** The day shown, and today (for words like “tomorrow”). */
+  dayKey: DateKey;
+  todayKey: DateKey;
   events: CalEvent[];
   journal?: JournalEntry;
   onToggleDone: (id: string) => void;
   onDelete: (id: string) => void;
-  onAddTask: (title: string, category: CategoryId) => void;
+  onAddTask: (task: SmartTask, category: CategoryId) => void;
   onAddLog: (text: string) => void;
   onSetMood: (m: Mood) => void;
 }) {
@@ -121,7 +128,7 @@ export function DayDetails({
             </li>
           ))}
         </ul>
-        <AddTask onAdd={onAddTask} />
+        <AddTask onAdd={onAddTask} dayKey={dayKey} todayKey={todayKey} />
       </section>
 
       {/* Daily log */}
@@ -204,12 +211,18 @@ function SectionTitle({ title, meta }: { title: string; meta?: string }) {
   );
 }
 
-function AddTask({ onAdd }: { onAdd: (title: string, category: CategoryId) => void }) {
+function AddTask({ onAdd, dayKey, todayKey }: { onAdd: (task: SmartTask, category: CategoryId) => void; dayKey: DateKey; todayKey: DateKey }) {
   const [category, setCategory] = useState<CategoryId>("work");
   const { t } = useT();
   return (
     <div className="mt-2 space-y-2">
-      <QuickInput placeholder={t("Add a task and press Enter")} onSubmit={(title) => onAdd(title, category)} />
+      <SmartTaskInput
+        defaultDate={dayKey}
+        todayKey={todayKey}
+        placeholder={t("Add a task, e.g. “tomorrow 3pm call”")}
+        ariaLabel={t("Add a task")}
+        onSubmit={(task) => onAdd(task, category)}
+      />
       <div className="flex flex-wrap gap-1.5 px-1">
         {CATEGORIES.map((c) => (
           <button

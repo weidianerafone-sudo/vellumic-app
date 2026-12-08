@@ -28,6 +28,8 @@ import { KIND_ICON } from "@/components/dashboard/EventPill";
 import { EventMeta } from "@/components/ui/event-meta";
 import { GetStarted } from "@/components/today/GetStarted";
 import { FocusTimer } from "@/components/today/FocusTimer";
+import { smartToNewEvent } from "@/components/ui/smart-task-input";
+
 import { LabTodayCard } from "@/components/lab/LabWidgets";
 import { Card, EmptyNote, PageSkeleton, StatTile, btnPrimary, btnSecondary } from "@/components/shell/ui";
 
@@ -249,11 +251,13 @@ export function Today({ store }: { store: VellumicStore }) {
 
           <Card title={isToday ? t("Today's sheet") : shortDay(dayKey)} icon={Sparkles}>
             <DayDetails
+              dayKey={dayKey}
+              todayKey={todayKey}
               events={dayEvents}
               journal={journal[dayKey]}
               onToggleDone={store.toggleDone}
               onDelete={store.deleteEvent}
-              onAddTask={(title, category) => store.addEvent(dayKey, { title, category, kind: "tasks" })}
+              onAddTask={(task, category) => store.addEvent(task.date, smartToNewEvent(task, category))}
               onAddLog={(title) => store.addEvent(dayKey, { title, category: "work", kind: "log", time: nowTime() })}
               onSetMood={(m) => store.setMood(dayKey, m)}
             />

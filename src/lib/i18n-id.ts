@@ -1305,4 +1305,7 @@ export const ID: Record<string, string> = {
   "Mac: Calendar → File → New Calendar Subscription.": "Mac: Kalender → File → Langganan Kalender Baru.",
   "Paste your link and save.": "Tempel link-mu lalu simpan.",
   "Anyone with the link can see these items. If you shared it by mistake, make a new link.": "Siapa pun yang punya link ini bisa melihat item-item tersebut. Kalau tidak sengaja membagikannya, buat link baru.",
+  // Quick add
+  "Add a task, e.g. “tomorrow 3pm call”": "Tambah tugas, mis. “besok jam 3 rapat”",
+  "Quick add, e.g. “jam 3 rapat tim”": "Tambah cepat, mis. “jam 3 rapat tim”",
 };
