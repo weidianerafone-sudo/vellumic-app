@@ -60,11 +60,11 @@ export function checkRateLimit(userId: string) {
 const MAX_BODY_BYTES = 16 * 1024;
 
 /** Read a small JSON body; anything large, malformed or not an object is refused. */
-export async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+export async function readJsonBody(request: Request, maxBytes = MAX_BODY_BYTES): Promise<Record<string, unknown>> {
   const declared = Number(request.headers.get("content-length") ?? 0);
-  if (declared > MAX_BODY_BYTES) throw new AiError("Request is too large.", 413);
+  if (declared > maxBytes) throw new AiError("Request is too large.", 413);
   const text = await request.text();
-  if (text.length > MAX_BODY_BYTES) throw new AiError("Request is too large.", 413);
+  if (text.length > maxBytes) throw new AiError("Request is too large.", 413);
   try {
     const value: unknown = JSON.parse(text || "{}");
     if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error();

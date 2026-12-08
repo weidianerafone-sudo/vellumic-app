@@ -78,3 +78,20 @@ describe("wordAt", () => {
     expect(wordAt("keep sel", 0, 4)).toEqual([0, 4]);
   });
 });
+
+describe("parseMarkdown with code", () => {
+  it("reads code blocks and inline code only when asked", () => {
+    const src = "Run `npm test`:\n```bash\nnpm test\n  # *not italic*\n```\nDone";
+    expect(parseMarkdown(src, { code: true })).toEqual([
+      { type: "p", lines: [[{ text: "Run " }, { text: "npm test", code: true }, { text: ":" }]] },
+      { type: "code", lang: "bash", text: "npm test\n  # *not italic*" },
+      { type: "p", lines: [[{ text: "Done" }]] },
+    ]);
+    // Journal text is unchanged.
+    expect(parseMarkdown(src).some((b) => b.type === "code")).toBe(false);
+  });
+
+  it("shows an unclosed block", () => {
+    expect(parseMarkdown("```\nx = 1", { code: true })).toEqual([{ type: "code", lang: "", text: "x = 1" }]);
+  });
+});

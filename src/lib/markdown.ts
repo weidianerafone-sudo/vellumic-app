@@ -2,19 +2,24 @@
  * A small, safe subset of Markdown for journal text:
  * "# " / "## " / "### " headings, "- " or "* " bullets, "1. " numbered items,
  * **bold** and *italic* (or _italic_). Everything else is plain text.
+ * With { code: true } (used for AI answers) it also reads ``` code blocks and `inline code`.
  * Parsing gives plain data (no HTML strings), so nothing typed can run as code.
  */
 
-export type Inline = { text: string; bold?: boolean; italic?: boolean };
+export type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean };
+export type MarkdownOptions = { code?: boolean };
 export type Block =
   | { type: "heading"; level: 1 | 2 | 3; content: Inline[] }
   | { type: "ul"; items: Inline[][] }
   | { type: "ol"; start: number; items: Inline[][] }
-  | { type: "p"; lines: Inline[][] };
+  | { type: "p"; lines: Inline[][] }
+  | { type: "code"; lang: string; text: string };
 
 const HEADING = /^(#{1,3})\s+(.*)$/;
 const BULLET = /^\s*[-*•]\s+(.*)$/;
 const NUMBER = /^\s*(\d{1,3})[.)]\s+(.*)$/;
+const FENCE = /^\s*```\s*([\w+#.-]*)\s*$/;
+const INLINE_CODE = /`([^`]+)`/g;
 
 /** **bold**, *italic*, _italic_ inside one line. Unclosed markers stay as text. */
 export function parseInline(line: string): Inline[] {
@@ -36,16 +41,48 @@ export function parseInline(line: string): Inline[] {
   return out.length ? out : [{ text: "" }];
 }
 
-export function parseMarkdown(src: string): Block[] {
+/** One line's inline parts; with code on, `code` is kept exactly as written. */
+function parseLine(line: string, opts: MarkdownOptions): Inline[] {
+  if (!opts.code || !line.includes("`")) return parseInline(line);
+  const out: Inline[] = [];
+  let last = 0;
+  for (const m of line.matchAll(INLINE_CODE)) {
+    const i = m.index!;
+    if (i > last) out.push(...parseInline(line.slice(last, i)));
+    out.push({ text: m[1], code: true });
+    last = i + m[0].length;
+  }
+  if (last < line.length) out.push(...parseInline(line.slice(last)));
+  return out;
+}
+
+export function parseMarkdown(src: string, opts: MarkdownOptions = {}): Block[] {
   const blocks: Block[] = [];
   const lines = src.replace(/\r\n?/g, "\n").split("\n");
   let para: Inline[][] = [];
+  let code: { lang: string; lines: string[] } | null = null;
   const flush = () => {
     if (para.length) blocks.push({ type: "p", lines: para });
     para = [];
   };
+  const closeCode = () => {
+    if (code) blocks.push({ type: "code", lang: code.lang, text: code.lines.join("\n") });
+    code = null;
+  };
   for (const raw of lines) {
+    if (code) {
+      const end = FENCE.exec(raw);
+      if (end && !end[1]) closeCode();
+      else code.lines.push(raw);
+      continue;
+    }
     const line = raw.replace(/\s+$/, "");
+    const fence = opts.code ? FENCE.exec(line) : null;
+    if (fence) {
+      flush();
+      code = { lang: fence[1], lines: [] };
+      continue;
+    }
     if (!line.trim()) {
       flush();
       continue;
@@ -53,28 +90,30 @@ export function parseMarkdown(src: string): Block[] {
     const h = HEADING.exec(line);
     if (h) {
       flush();
-      blocks.push({ type: "heading", level: h[1].length as 1 | 2 | 3, content: parseInline(h[2]) });
+      blocks.push({ type: "heading", level: h[1].length as 1 | 2 | 3, content: parseLine(h[2], opts) });
       continue;
     }
     const b = BULLET.exec(line);
     if (b) {
       flush();
       const prev = blocks.at(-1);
-      if (prev?.type === "ul") prev.items.push(parseInline(b[1]));
-      else blocks.push({ type: "ul", items: [parseInline(b[1])] });
+      if (prev?.type === "ul") prev.items.push(parseLine(b[1], opts));
+      else blocks.push({ type: "ul", items: [parseLine(b[1], opts)] });
       continue;
     }
     const n = NUMBER.exec(line);
     if (n) {
       flush();
       const prev = blocks.at(-1);
-      if (prev?.type === "ol") prev.items.push(parseInline(n[2]));
-      else blocks.push({ type: "ol", start: Number(n[1]), items: [parseInline(n[2])] });
+      if (prev?.type === "ol") prev.items.push(parseLine(n[2], opts));
+      else blocks.push({ type: "ol", start: Number(n[1]), items: [parseLine(n[2], opts)] });
       continue;
     }
-    para.push(parseInline(line));
+    para.push(parseLine(line, opts));
   }
   flush();
+  // An unclosed block still shows (for example an answer that was cut short).
+  closeCode();
   return blocks;
 }
 

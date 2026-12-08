@@ -19,6 +19,7 @@ import {
   UserRound,
   type LucideIcon,
   Target,
+  WandSparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
@@ -38,6 +39,7 @@ const NAV: NavItem[] = [
   { href: "/lab", label: "Lab", icon: FlaskConical },
   { href: "/reminders", label: "Reminders", icon: Bell },
   { href: "/search", label: "Search", icon: Search },
+  { href: "/ai", label: "Ask AI", icon: WandSparkles },
   { href: "/guide", label: "Guide", icon: CircleHelp },
 ];
 

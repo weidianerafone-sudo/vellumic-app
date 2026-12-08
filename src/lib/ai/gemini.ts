@@ -26,6 +26,9 @@ export type GeminiSchema = Record<string, unknown>;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** One turn of a conversation, in Gemini's format. */
+export type ChatTurn = { role: "user" | "model"; text: string };
+
 /** Ask Gemini for a JSON answer that matches `schema`. */
 export async function generateJson<T>({
   system,
@@ -36,6 +39,42 @@ export async function generateJson<T>({
   prompt: string;
   schema: GeminiSchema;
 }): Promise<T> {
+  return callGemini<T>(
+    {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.3, responseMimeType: "application/json", responseSchema: schema },
+    },
+    (text) => {
+      try {
+        return JSON.parse(text) as T;
+      } catch {
+        return undefined;
+      }
+    },
+  );
+}
+
+/** Ask Gemini for a plain-text (Markdown) reply to a conversation. The last turn must be the user's. */
+export async function generateText({ system, turns }: { system: string; turns: ChatTurn[] }): Promise<string> {
+  return callGemini<string>(
+    {
+      systemInstruction: { parts: [{ text: system }] },
+      contents: turns.map((t) => ({ role: t.role, parts: [{ text: t.text }] })),
+      // Room for the model's own thinking plus a long answer.
+      generationConfig: { temperature: 0.7, maxOutputTokens: 8192 },
+    },
+    (text) => (text.trim() ? text.trim() : undefined),
+    45_000,
+  );
+}
+
+/** Send a request to the first model that answers; `parse` returns undefined for an unusable answer. */
+async function callGemini<T>(
+  request: Record<string, unknown>,
+  parse: (text: string) => T | undefined,
+  timeoutMs = 20_000,
+): Promise<T> {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) {
     console.error("[gemini] GEMINI_API_KEY is not set");
@@ -50,15 +89,7 @@ export async function generateJson<T>({
     ...new Set([process.env.GEMINI_MODEL?.trim(), ...DEFAULT_MODELS].filter(Boolean)),
   ] as string[];
 
-  const body = JSON.stringify({
-    systemInstruction: { parts: [{ text: system }] },
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.3,
-      responseMimeType: "application/json",
-      responseSchema: schema,
-    },
-  });
+  const body = JSON.stringify(request);
 
   for (const model of models) {
     for (let attempt = 1; attempt <= 2; attempt++) {
@@ -68,7 +99,7 @@ export async function generateJson<T>({
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": key },
           body,
-          signal: AbortSignal.timeout(20_000),
+          signal: AbortSignal.timeout(timeoutMs),
         });
       } catch (err) {
         // Timed out or no connection: switch to the next model instead of waiting again.
@@ -82,12 +113,10 @@ export async function generateJson<T>({
           data.candidates?.[0]?.content?.parts
             ?.map((p: { text?: string }) => p.text ?? "")
             .join("") ?? "";
-        try {
-          return JSON.parse(text) as T;
-        } catch {
-          console.error(`[gemini] ${model} returned non-JSON output`);
-          break; // try the next model
-        }
+        const out = parse(text);
+        if (out !== undefined) return out;
+        console.error(`[gemini] ${model} returned an unusable answer`);
+        break; // try the next model
       }
 
       const detail = await res

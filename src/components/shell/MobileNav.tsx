@@ -24,6 +24,7 @@ import {
   Sparkles,
   type LucideIcon,
   Target,
+  WandSparkles,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
@@ -51,6 +52,7 @@ const MENU: (Tab & { tone: string })[] = [
   { href: "/lab", label: "Lab", icon: FlaskConical, tone: "var(--ev-study)" },
   { href: "/reminders", label: "Reminders", icon: Bell, tone: "var(--ev-health)" },
   { href: "/search", label: "Search", icon: Search, tone: "var(--ev-work)" },
+  { href: "/ai", label: "Ask AI", icon: WandSparkles, tone: "var(--ev-study)" },
   { href: "/settings", label: "Settings", icon: Settings, tone: "var(--muted)" },
 ];
 

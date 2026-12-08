@@ -9,6 +9,12 @@ function Line({ parts }: { parts: Inline[] }) {
   return (
     <>
       {parts.map((p, i) => {
+        if (p.code)
+          return (
+            <code key={i} className="rounded-md bg-panel px-1.5 py-0.5 font-mono text-[0.88em]">
+              {p.text}
+            </code>
+          );
         let node: React.ReactNode = p.text;
         if (p.italic) node = <em>{node}</em>;
         if (p.bold) node = <strong className="font-bold">{node}</strong>;
@@ -18,8 +24,9 @@ function Line({ parts }: { parts: Inline[] }) {
   );
 }
 
-export function RichText({ text, className }: { text: string; className?: string }) {
-  const blocks = useMemo(() => parseMarkdown(text), [text]);
+/** `code` turns on code blocks and inline code (for AI answers). */
+export function RichText({ text, className, code = false }: { text: string; className?: string; code?: boolean }) {
+  const blocks = useMemo(() => parseMarkdown(text, { code }), [text, code]);
   return (
     <div className={cn("space-y-3 break-words", className)}>
       {blocks.map((b, i) => {
@@ -51,6 +58,15 @@ export function RichText({ text, className }: { text: string; className?: string
                 </li>
               ))}
             </ol>
+          );
+        if (b.type === "code")
+          return (
+            <pre
+              key={i}
+              className="overflow-x-auto rounded-xl border border-line bg-surface px-4 py-3 font-mono text-[13px] leading-relaxed"
+            >
+              <code>{b.text}</code>
+            </pre>
           );
         return (
           <p key={i}>

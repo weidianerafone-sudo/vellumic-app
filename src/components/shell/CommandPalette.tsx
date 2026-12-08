@@ -27,6 +27,7 @@ import {
   Settings,
   Sun,
   Target,
+  WandSparkles,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -61,6 +62,7 @@ const PAGES: { href: string; label: string; icon: LucideIcon; keywords: string }
   { href: "/lab", label: "Lab", icon: FlaskConical, keywords: "life lab experiment eksperimen" },
   { href: "/reminders", label: "Reminders", icon: Bell, keywords: "pengingat notifications" },
   { href: "/search", label: "Search", icon: Search, keywords: "cari find" },
+  { href: "/ai", label: "Ask AI", icon: WandSparkles, keywords: "tanya ai gemini chat assistant asisten" },
   { href: "/settings", label: "Settings", icon: Settings, keywords: "pengaturan account akun" },
   { href: "/guide", label: "Guide", icon: CircleHelp, keywords: "panduan help bantuan" },
 ];
