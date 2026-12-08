@@ -1536,4 +1536,12 @@ export const ID: Record<string, string> = {
   "Write a short thank-you message to my teacher": "Tuliskan pesan terima kasih singkat untuk guruku",
   "That conversation is too long. Start a new chat.": "Percakapan ini terlalu panjang. Mulai chat baru.",
   "That question is too long (max 2000 characters).": "Pertanyaan itu terlalu panjang (maks. 2000 karakter).",
+  // Archive overview
+  "Filter by category or tag": "Saring menurut kategori atau tag",
+  "Clear filters": "Hapus filter",
+  "Your archive at a glance": "Ringkasan arsipmu",
+  "Saved in the last 12 months": "Tersimpan dalam 12 bulan terakhir",
+  "Surprise me": "Acak",
+  "Items saved per month": "Item tersimpan per bulan",
+  "Day streak": "Hari beruntun",
 };
