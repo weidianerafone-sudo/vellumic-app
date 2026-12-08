@@ -145,3 +145,16 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 
 ### Extra: EN/ID button in the sidebar — done
 - `LanguageToggleButton` (in `src/components/shell/LanguageSwitch.tsx`) sits directly above the light/dark button in the desktop/tablet icon rail: shows the current language (EN/ID), one click switches; its label names the other language in that language. On phones the EN/ID switch stays in the "More" sheet next to the theme picker.
+
+### Extra: Ask AI page (`/ai`) — done
+- A general chat with Gemini (like Notion AI): ask anything — maths ("what's 1 + 1?"), facts, writing, study help, code. In the sidebar, the phone "Menu" sheet and the command palette (`src/components/ai/AiChat.tsx`, route `src/app/api/ai/chat/route.ts`).
+- Starter suggestions, Enter to send (Shift+Enter for a new line), copy an answer, "Answer again", "New chat", error with "Try again". Answers support headings, lists, bold/italic, `inline code` and code blocks (code support is only switched on for AI answers; journal formatting is unchanged).
+- It does not read the user's records (the Archive's "Ask your archive" box does that). Nothing is stored on the server; the conversation lives in the tab (kept while moving between pages, gone after reload).
+- Safety: sign-in required, same per-user rate limit as other AI features, turns checked on the server (order, lengths, at most 16 turns / 9 000 characters), replies in Indonesian when the app is in Indonesian.
+- Tests: `src/lib/ai/chat.test.ts`, code parsing in `src/lib/markdown.test.ts`. Real Gemini answers need `GEMINI_API_KEY` and a signed-in account; UI checked with a mocked reply.
+
+### Extra: Archive redesign — done
+- New cards: category-tinted type icon, type + date, bold title, notes (formatting marks removed), tags, category in its colour; photos sit inside the card with rounded corners. No more coloured top stripe. Grid view is now a masonry layout (no gaps under short cards).
+- **Filter chips** under the search: by category and by the most-used tags (with counts), plus "Clear filters".
+- **"Your archive at a glance"** panel: items saved per month for the last 12 months, this year's total, day streak, a category bar (click a category to filter) and **Surprise me** (opens a random item).
+- Helpers + tests: `src/lib/archive-stats.ts` / `.test.ts`.

@@ -18,6 +18,13 @@ A calm personal workspace: an interactive **calendar** for tasks and daily logs,
 - **Life Lab** (`/lab`): patterns in your own tasks, moods and journal (calculated in the browser), 7/14/21-day experiments with honest results and shareable images, and a personal rulebook with gentle nudges
 - **Guide** (`/guide`): how to use every page, with steps, tips, a search box and FAQ (English and Indonesian)
 - Public landing page at `/welcome`
+- **Ask AI** (`/ai`): a general chat with Gemini for any question (maths, facts, writing, study help, code)
+- Archive with filter chips (category, tags), an activity overview, day streak and "Surprise me"
+- Two-step sign-in (authenticator app, TOTP), enforced by the database when turned on
+- Calendar settings: week start, 12/24-hour time, time zone
+- Offline mode: changes made without a connection wait on the device and sync automatically
+- Habits & goals, reminders (in-app and Web Push), calendar subscription link
+- SEO: share image, `robots.txt`, `sitemap.xml`; private pages are `noindex`
 
 Live: https://vellumic-app.vercel.app
 
@@ -39,6 +46,10 @@ Live: https://vellumic-app.vercel.app
    | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API keys | No (protected by row-level security) |
    | `GEMINI_API_KEY` | https://aistudio.google.com/apikey | **Yes**, never commit it |
    | `GEMINI_MODEL` (optional) | e.g. `gemini-flash-lite-latest` | No |
+   | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | your Web Push public key (reminders when the app is closed) | No |
+   | `NEXT_PUBLIC_SITE_URL` (optional) | your custom domain, e.g. `https://vellumic.app` (for share links and the sitemap) | No |
+
+   Closed-app reminders also need Supabase secrets `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and `VAPID_SUBJECT` (Supabase → Edge Functions → Secrets). Two-step sign-in needs TOTP turned on in Supabase → Authentication → Multi-Factor (on by default).
 
 3. Apply the database migrations in `supabase/migrations/` (in filename order) to your Supabase project.
 4. `npm run dev` and open http://localhost:3000.
@@ -48,15 +59,15 @@ Useful commands: `npm run lint`, `npx tsc --noEmit`, `npm test` (unit tests), `n
 ## Project layout
 
 ```
-src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, lab, reminders, search, guide, settings
+src/app/(app)/        signed-in pages: calendar (/), today, journal, archive, insights, goals, lab, reminders, search, ai, guide, settings
 src/app/welcome/      public landing page
 src/app/login/        sign in / create account / forgot password
 src/app/reset-password/  choose a new password from the email link
 src/app/privacy/      privacy policy (public; text in components/legal, contact email set in page.tsx)
-src/app/auth/         email-link handlers (/auth/callback, /auth/confirm)
-src/app/api/ai/       Gemini routes: ask, summary, lab (require login)
+src/app/auth/         email-link handlers (/auth/callback, /auth/confirm) and the two-step code page (/auth/mfa)
+src/app/api/ai/       Gemini routes: ask, summary, lab, chat (require login)
 src/components/       UI, grouped by page; shared primitives in components/ui
-src/lib/data-store.tsx  loads and saves the signed-in user's data (Supabase)
+src/lib/data-store.tsx  loads and saves the signed-in user's data (Supabase), through the offline outbox (src/lib/offline.ts)
 src/lib/lab.ts        Life Lab math (patterns, experiment results), tested in lab.test.ts
 src/lib/lab-store.tsx Life Lab experiments and rules (Supabase)
 src/lib/i18n*.ts(x)   English / Indonesian: wrap text in t("…"), translations in i18n-id.ts
@@ -69,6 +80,7 @@ supabase/migrations/  database schema, security policies and hardening
 
 - Every table has **row-level security**: a signed-in user can only read and change their own rows; signed-out visitors get nothing. `TRUNCATE` is revoked.
 - The Gemini key is only read on the server. AI routes require a login, cap request size and are rate-limited per user, and read the user's records with the user's own session (so row-level security still applies).
+- With two-step sign-in turned on, a restrictive policy on every table and on the photo bucket refuses sessions that have not entered the code (`private.mfa_satisfied()`).
 - Redirects after login only go to paths on this site (`src/lib/safe-redirect.ts`).
 - Security headers (frame blocking, nosniff, referrer policy, permissions policy, HSTS) are set in `next.config.ts`.
 
