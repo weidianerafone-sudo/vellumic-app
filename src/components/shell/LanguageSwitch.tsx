@@ -34,3 +34,27 @@ export function LanguageSwitch({ size = "sm", className }: { size?: "sm" | "md";
     </div>
   );
 }
+
+/**
+ * One-click EN ⇄ ID switch for the sidebar, sitting above the light/dark button.
+ * Shows the current language; the label names the other one in its own language.
+ */
+export function LanguageToggleButton() {
+  const lang = useLang();
+  const next = lang === "en" ? "id" : "en";
+  const label = next === "id" ? "Ganti ke Bahasa Indonesia" : "Switch to English";
+  return (
+    <button
+      type="button"
+      onClick={() => setLang(next)}
+      title={label}
+      aria-label={label}
+      lang={next}
+      className="grid size-11 place-items-center rounded-full text-ink/70 transition-colors hover:bg-panel hover:text-ink"
+    >
+      <span className="grid size-[26px] place-items-center rounded-lg border-[1.5px] border-current text-[10.5px] font-extrabold leading-none tracking-wide">
+        {lang.toUpperCase()}
+      </span>
+    </button>
+  );
+}

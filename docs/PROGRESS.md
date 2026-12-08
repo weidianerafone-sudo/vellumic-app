@@ -142,3 +142,6 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - Need a connection (and say so): delete all data, delete account, sample data, photo uploads, Life Lab, habits/goals and tag changes.
 - Tests: `src/lib/offline.test.ts` (network-error detection, squashing, ordered sending, parking offline + syncing, connection drop mid-send, refused change).
 - Not tested end-to-end here (needs a signed-in account and a production build); logic covered by unit tests, pill checked in the browser.
+
+### Extra: EN/ID button in the sidebar — done
+- `LanguageToggleButton` (in `src/components/shell/LanguageSwitch.tsx`) sits directly above the light/dark button in the desktop/tablet icon rail: shows the current language (EN/ID), one click switches; its label names the other language in that language. On phones the EN/ID switch stays in the "More" sheet next to the theme picker.

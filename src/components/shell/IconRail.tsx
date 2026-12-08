@@ -24,6 +24,7 @@ import { cn } from "@/lib/cn";
 import { useT } from "@/lib/i18n";
 import { signOut, useCurrentUser } from "@/lib/data-store";
 import { ThemePicker, ThemeToggleButton } from "./ThemeControls";
+import { LanguageToggleButton } from "./LanguageSwitch";
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
 
@@ -100,6 +101,7 @@ export function IconRail() {
         <RailLink key={item.href} {...item} active={isActive(item.href)} />
       ))}
       <div className="mt-auto flex flex-col items-center gap-3">
+        <LanguageToggleButton />
         <ThemeToggleButton />
         <RailLink href="/settings" label="Settings" icon={Settings} active={isActive("/settings")} />
         <AccountMenu />
