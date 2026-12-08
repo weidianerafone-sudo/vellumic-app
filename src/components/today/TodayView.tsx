@@ -2,6 +2,7 @@
 
 import { YearsAgo } from "@/components/journal/YearsAgo";
 import { HabitsTodayCard } from "@/components/goals/HabitParts";
+import { usePeriodShortcuts } from "@/lib/shortcuts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -53,6 +54,11 @@ export function Today({ store }: { store: VellumicStore }) {
   const { todayKey, events, journal, user } = store;
   const { t } = useT();
   const [dayKey, setDayKey] = useState<DateKey>(todayKey);
+  usePeriodShortcuts({
+    prev: () => setDayKey(toKey(addDays(fromKey(dayKey), -1))),
+    next: () => setDayKey(toKey(addDays(fromKey(dayKey), 1))),
+    today: () => setDayKey(todayKey),
+  });
   const [taskTab, setTaskTab] = useState<"open" | "done">("open");
   const isToday = dayKey === todayKey;
   const name = user.name || firstNameFromEmail(user.email);

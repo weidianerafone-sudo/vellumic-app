@@ -183,7 +183,7 @@ export const GUIDE: GuideSection[] = [
     what: "Find anything you've ever saved: tasks, logs, journal entries and archive items.",
     when: ["You remember a word but not the date", "You want everything about one topic"],
     steps: [
-      "Open Search from the menu, or press Ctrl+K (Cmd+K on Mac) anywhere.",
+      "Open Search from the menu, or press / anywhere. Ctrl+K (Cmd+K on Mac) opens the command palette, which also finds items.",
       "Type a word, like “portfolio” or “run”.",
       "Click a result to open it on the right page.",
       "Can't find it? Press “Ask AI instead” to ask in plain words.",

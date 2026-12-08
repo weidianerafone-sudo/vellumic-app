@@ -7,6 +7,7 @@ import { GoalsProvider } from "@/lib/goals-store";
 import { RuleNudge } from "@/components/lab/LabWidgets";
 import { ReminderScheduler } from "@/components/reminders/ReminderScheduler";
 import { Toaster } from "@/lib/toast";
+import { CommandLayer } from "@/components/shell/CommandPalette";
 
 /** Shared app shell: icon rail on the left (bottom tab bar on phones). */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -23,6 +24,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <MobileTabBar />
           </div>
           <RuleNudge />
+          <CommandLayer />
           <Toaster />
         </GoalsProvider>
       </LabProvider>

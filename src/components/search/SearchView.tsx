@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { BookOpen, CircleCheck, Search as SearchIcon, Sparkles, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -76,7 +77,9 @@ function snippet(text: string, q: string, size = 140) {
 }
 
 function SearchPage({ store }: { store: VellumicStore }) {
-  const [q, setQ] = useState("");
+  // /search?q=… (from the command palette) starts with that search.
+  const params = useSearchParams();
+  const [q, setQ] = useState(() => params.get("q")?.slice(0, 200) ?? "");
   const [kind, setKind] = useState<Kind>("all");
   const { t } = useT();
   const query = q.trim();
@@ -126,6 +129,7 @@ function SearchPage({ store }: { store: VellumicStore }) {
           <SearchIcon className="pointer-events-none absolute left-5 top-1/2 size-5 -translate-y-1/2 text-muted" />
           <input
             autoFocus
+            data-search-input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder={t("Search by word, e.g. “portfolio” or “run”")}

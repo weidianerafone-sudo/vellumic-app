@@ -42,6 +42,7 @@ import {
   type DateKey,
 } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
+import { usePeriodShortcuts } from "@/lib/shortcuts";
 import {
   CATEGORIES,
   MOODS,
@@ -223,6 +224,8 @@ export function EventManager(p: EventManagerProps) {
     if (view === "month" || view === "list") p.onDateChange(addMonths(p.date, dir));
     else p.onDateChange(addDays(p.date, view === "week" ? 7 * dir : dir));
   }
+  // ← → and T on the keyboard.
+  usePeriodShortcuts({ prev: () => navigate(-1), next: () => navigate(1), today: () => p.onDateChange(fromKey(p.todayKey)) });
 
   const title =
     view === "day"

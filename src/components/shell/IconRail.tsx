@@ -40,21 +40,6 @@ const NAV: NavItem[] = [
   { href: "/guide", label: "Guide", icon: CircleHelp },
 ];
 
-/** Ctrl+K / Cmd+K opens Search from anywhere. */
-function useSearchShortcut() {
-  const router = useRouter();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        router.push("/search");
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [router]);
-}
-
 function useIsActive() {
   const pathname = usePathname();
   return (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -81,7 +66,7 @@ export function Logo({ className, size = 40 }: { className?: string; size?: numb
 /** Desktop/tablet rail button. The current page is solid black (white in dark mode). */
 function RailLink({ href, label, icon: Icon, active }: NavItem & { active: boolean }) {
   const { t } = useT();
-  const name = href === "/search" ? `${t(label)} (Ctrl+K)` : t(label);
+  const name = href === "/search" ? `${t(label)} (/)` : t(label);
   return (
     <Link
       href={href}
@@ -105,7 +90,6 @@ function RailLink({ href, label, icon: Icon, active }: NavItem & { active: boole
 export function IconRail() {
   const isActive = useIsActive();
   const { t } = useT();
-  useSearchShortcut();
   return (
     <nav
       aria-label={t("Main")}

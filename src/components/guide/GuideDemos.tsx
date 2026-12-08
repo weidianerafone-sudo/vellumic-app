@@ -771,7 +771,7 @@ export function SearchDemo({ step, go }: DemoProps) {
     <div className="space-y-2.5">
       <Spot i={0} step={step} className="flex items-center justify-center gap-1.5 p-2 text-[10px] text-muted">
         <button type="button" onClick={() => (setKbd(true), setTimeout(() => setKbd(false), 300), go(0))} className="flex items-center gap-1">
-          {["Ctrl", "K"].map((k) => (
+          {["/"].map((k) => (
             <kbd key={k} className={cn("rounded-md border border-line bg-panel px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink shadow-[0_2px_0_var(--line)] transition-transform", kbd && "translate-y-0.5 shadow-none")}>
               {k}
             </kbd>

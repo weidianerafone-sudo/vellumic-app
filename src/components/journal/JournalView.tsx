@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { YearsAgo } from "./YearsAgo";
+import { usePeriodShortcuts } from "@/lib/shortcuts";
 import {
   BookOpen,
   CalendarDays,
@@ -75,6 +76,11 @@ export function JournalScreen({ store, initialDate }: { store: VellumicStore; in
   const { todayKey, journal, events } = store;
   const [dateKey, setDateKeyRaw] = useState<DateKey>(initialDate);
   const setDateKey = (k: DateKey) => setDateKeyRaw(k > todayKey ? todayKey : k);
+  usePeriodShortcuts({
+    prev: () => setDateKey(toKey(addDays(fromKey(dateKey), -1))),
+    next: () => setDateKey(toKey(addDays(fromKey(dateKey), 1))),
+    today: () => setDateKey(todayKey),
+  });
   const isToday = dateKey === todayKey;
   const entry = journal[dateKey];
   const { t } = useT();

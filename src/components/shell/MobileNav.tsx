@@ -192,7 +192,7 @@ function CreateSheet({ open, onClose }: { open: boolean; onClose: () => void }) 
   );
 }
 
-function QuickEditor({
+export function QuickEditor({
   store,
   draft,
   setDraft,
