@@ -220,6 +220,11 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
                   "We use essential cookies to keep you signed in. Your browser's local storage remembers preferences such as light or dark mode and your language. We do not use advertising or tracking cookies, so there is nothing to opt out of.",
                 )}
               </p>
+              <p>
+                {t(
+                  "For offline use, the app keeps a copy of your calendar and journal, and any changes made without a connection, in your browser's local storage until they are synced. This copy stays on your device and is removed when you sign out.",
+                )}
+              </p>
             </Section>
 
             <Section id="security" n={7} title={title(6)}>

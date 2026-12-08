@@ -50,6 +50,19 @@ import {
   taskToEvent,
 } from "./db-mappers";
 import { useTodayKey } from "./use-today";
+import {
+  Outbox,
+  clearOfflineData,
+  isNetworkError,
+  readLastUser,
+  readSnapshot,
+  writeLastUser,
+  writeSnapshot,
+  type EventTable,
+  type Op,
+  type OpResult,
+  type SyncState,
+} from "./offline";
 
 export type VellumicUser = { id: string; email: string; /** Display name from sign-up (may be empty). */ name: string };
 
@@ -129,48 +142,103 @@ function tableFor(kind: EventKind) {
   return "archive_items" as const;
 }
 
-/** Save a new task on each of the given days (one day, or every copy of a repeat). */
-async function insertTasks(dates: DateKey[], e: NewEvent): Promise<{ events: CalEvent[] | null; error: DbError }> {
-  const seriesId = dates.length > 1 ? crypto.randomUUID() : undefined;
-  const rows = dates.map((date) => ({
-    ...taskColumns({ ...e, date, seriesId, repeat: seriesId ? e.repeat : undefined }),
-    title: e.title,
-    date,
-    done: e.done ?? false,
-  }));
-  const { data, error } = await sb().from("tasks").insert(rows).select();
-  return { events: data ? data.map(taskToEvent) : null, error };
+// ---------- writes (all go through the offline outbox, in order) ----------
+
+/** Send one change to the database (used by the outbox). */
+async function execOp(op: Op): Promise<OpResult> {
+  try {
+    if (op.kind === "insert") {
+      const { data, error } = await sb().from(op.table).insert(op.rows as never).select();
+      // Sent before but the answer got lost (connection dropped): the rows are already saved.
+      if (error?.code === "23505") return { error: null };
+      return { data: data as OpResult["data"], error };
+    }
+    if (op.kind === "update") return await sb().from(op.table).update(op.cols as never).eq("id", op.id);
+    if (op.kind === "update-series")
+      return await sb().from("tasks").update(op.cols as never).eq("series_id", op.seriesId).gte("date", op.fromDate);
+    if (op.kind === "delete") return await sb().from(op.table).delete().in("id", op.ids);
+    return await sb()
+      .from("journal_entries")
+      .upsert({ ...op.cols, date: op.date } as never, { onConflict: "user_id,date" });
+  } catch (e) {
+    return { error: { message: String((e as Error)?.message ?? e) } };
+  }
 }
 
-/** Save one new item and return it as the database stored it. */
-async function insertEvent(date: DateKey, e: NewEvent): Promise<{ event: CalEvent | null; error: DbError }> {
-  const fields = { ...e, date };
+/** The signed-in user's outbox (null while signed out). */
+let outbox: Outbox | null = null;
+const syncListeners = new Set<() => void>();
+const IDLE_STATE: SyncState = { online: true, pending: 0, syncing: false, failed: 0 };
+let unsubscribeOutbox: (() => void) | null = null;
+function setOutbox(next: Outbox | null) {
+  unsubscribeOutbox?.();
+  outbox?.dispose();
+  outbox = next;
+  unsubscribeOutbox = next ? next.subscribe(() => syncListeners.forEach((l) => l())) : null;
+  syncListeners.forEach((l) => l());
+}
+/** Connection and sync status for the indicator. */
+export const getSyncState = (): SyncState => outbox?.snapshot ?? IDLE_STATE;
+export const getIdleSyncState = (): SyncState => IDLE_STATE;
+export const subscribeSync = (l: () => void) => {
+  syncListeners.add(l);
+  return () => syncListeners.delete(l);
+};
+
+/** Fetch everything again after offline changes were synced (set by the provider). */
+let reloadAfterSync: (() => Promise<boolean>) | null = null;
+
+const send = (op: Op): Promise<OpResult> => (outbox ? outbox.run(op) : execOp(op));
+
+/** Rows for new tasks (one day, or every copy of a repeat), with ids made here. */
+function newTaskRows(dates: DateKey[], e: NewEvent) {
+  const seriesId = dates.length > 1 ? crypto.randomUUID() : undefined;
+  const repeat = seriesId ? e.repeat : undefined;
+  return dates.map((date) => {
+    const id = crypto.randomUUID();
+    const local: CalEvent = { ...e, id, date, seriesId, repeat, done: e.done ?? false };
+    if (!seriesId) {
+      delete local.repeat;
+      delete local.seriesId;
+    }
+    const row = { id, ...taskColumns({ ...e, date, seriesId, repeat }), title: e.title, date, done: e.done ?? false };
+    return { row, local };
+  });
+}
+
+/** Row for one new item of any type, with an id made here. */
+function newRow(date: DateKey, e: NewEvent): { table: EventTable; row: Record<string, unknown>; local: CalEvent } {
   if (e.kind === "tasks") {
-    const { events, error } = await insertTasks([date], e);
-    return { event: events?.[0] ?? null, error };
+    const [{ row, local }] = newTaskRows([date], e);
+    return { table: "tasks", row, local };
   }
-  if (e.kind === "log") {
-    const { data, error } = await sb()
-      .from("log_entries")
-      .insert({ ...logColumns(fields), content: e.title, date })
-      .select()
-      .single();
-    return { event: data && logToEvent(data), error };
-  }
-  const { data, error } = await sb()
-    .from("archive_items")
-    .insert({ ...archiveColumns(fields), type: ARCHIVE_TYPE[e.kind], title: e.title, date })
-    .select()
-    .single();
-  return { event: data && archiveToEvent(data), error };
+  const id = crypto.randomUUID();
+  const fields = { ...e, date };
+  const local: CalEvent = { ...e, id, date };
+  if (e.kind === "log") return { table: "log_entries", row: { id, ...logColumns(fields), content: e.title, date }, local };
+  return { table: "archive_items", row: { id, ...archiveColumns(fields), type: ARCHIVE_TYPE[e.kind], title: e.title, date }, local };
+}
+
+/** A saved row as the calendar shows it. */
+function rowToEvent(table: EventTable, r: Record<string, unknown>): CalEvent {
+  if (table === "tasks") return taskToEvent(r as TableRow<"tasks">);
+  if (table === "log_entries") return logToEvent(r as TableRow<"log_entries">);
+  return archiveToEvent(r as TableRow<"archive_items">);
+}
+
+/** Save one new item. Returns the item (as stored, or as shown while offline). */
+async function insertEvent(date: DateKey, e: NewEvent): Promise<{ event: CalEvent | null; error: DbError }> {
+  const { table, row, local } = newRow(date, e);
+  const res = await send({ kind: "insert", table, rows: [row] });
+  if (res.error) return { event: null, error: res.error };
+  return { event: res.data?.[0] ? rowToEvent(table, res.data[0]) : local, error: null };
 }
 
 /** Write changed fields of one item to its table. */
 async function updateRow(kind: EventKind, id: string, patch: EventPatch) {
   const table = tableFor(kind);
-  if (table === "tasks") return sb().from("tasks").update(taskColumns(patch)).eq("id", id);
-  if (table === "log_entries") return sb().from("log_entries").update(logColumns(patch)).eq("id", id);
-  return sb().from("archive_items").update(archiveColumns(patch)).eq("id", id);
+  const cols = table === "tasks" ? taskColumns(patch) : table === "log_entries" ? logColumns(patch) : archiveColumns(patch);
+  return send({ kind: "update", table, id, cols });
 }
 
 async function deleteRow(kind: EventKind, id: string) {
@@ -179,13 +247,20 @@ async function deleteRow(kind: EventKind, id: string) {
 
 /** Delete many items (any mix of types). */
 async function deleteRows(items: { kind: EventKind; id: string }[]) {
-  const ids = (table: ReturnType<typeof tableFor>) => items.filter((x) => tableFor(x.kind) === table).map((x) => x.id);
-  const jobs = [];
-  if (ids("tasks").length) jobs.push(sb().from("tasks").delete().in("id", ids("tasks")));
-  if (ids("log_entries").length) jobs.push(sb().from("log_entries").delete().in("id", ids("log_entries")));
-  if (ids("archive_items").length) jobs.push(sb().from("archive_items").delete().in("id", ids("archive_items")));
+  const ids = (table: EventTable) => items.filter((x) => tableFor(x.kind) === table).map((x) => x.id);
+  const jobs: Promise<OpResult>[] = [];
+  for (const table of ["tasks", "log_entries", "archive_items"] as const) {
+    if (ids(table).length) jobs.push(send({ kind: "delete", table, ids: ids(table) }));
+  }
   const results = await Promise.all(jobs);
   return { error: results.find((r) => r.error)?.error ?? null };
+}
+
+/** Actions that need the server right now (bulk deletes, sample data, account changes). */
+function needsConnection(): boolean {
+  if (typeof navigator === "undefined" || navigator.onLine) return false;
+  toast({ message: tr("You're offline. Try again when you're connected."), tone: "error" });
+  return true;
 }
 
 /** Text in the user's language, for toasts shown from here. */
@@ -247,40 +322,86 @@ export function DataProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const { data: auth } = await sb().auth.getUser();
-      if (!auth.user) {
+      // Who is signed in: ask the server when online; offline, trust this browser's session.
+      const online = navigator.onLine;
+      const { data: sess } = await sb().auth.getSession();
+      let authUser = sess.session?.user ?? null;
+      if (online) {
+        const { data: auth, error: authError } = await sb().auth.getUser();
+        if (auth.user) authUser = auth.user;
+        else if (!isNetworkError(authError)) authUser = null;
+      }
+      const last = readLastUser();
+      const offlineUser = !authUser && !navigator.onLine && last ? last : null;
+      if (!authUser && !offlineUser) {
         router.replace("/login");
         return;
       }
       // Two-step sign-in on but the code was not given yet: the database hides
       // everything until it is, so ask for it first.
-      if (await needsCode(sb())) {
+      if (authUser && (await needsCode(sb()).catch(() => false))) {
         router.replace(`/auth/mfa?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
+      const meta = (authUser?.user_metadata ?? {}) as { full_name?: string };
+      const user: VellumicUser = authUser
+        ? { id: authUser.id, email: authUser.email ?? "", name: (meta.full_name ?? "").trim() }
+        : offlineUser!;
+      if (cancelled) return;
+      writeLastUser(user);
+
+      // Changes made offline (maybe in an earlier visit) go first, so the fresh load includes them.
+      const box = new Outbox(user.id, execOp, ({ saved, refused }) => {
+        if (saved) toast({ message: tr(saved === 1 ? "Synced 1 change made offline" : "Synced {n} changes made offline", { n: saved }), tone: "success" });
+        if (refused.length) toast({ message: tr("{n} offline changes could not be saved: {reason}", { n: refused.length, reason: refused[0].message }), tone: "error", duration: 9000 });
+        void reloadAfterSync?.();
+      });
+      setOutbox(box);
+      if (navigator.onLine && box.snapshot.pending) await box.flush();
+
       const { data: rows, error } = await loadAll();
       if (cancelled) return;
       if (error || !rows) {
+        // No connection: open the copy saved in this browser.
+        const snap = readSnapshot<CalEvent, Record<DateKey, JournalEntry>>(user.id);
+        if (isNetworkError(error, navigator.onLine) && snap) {
+          setData({ user, events: snap.events, journal: snap.journal });
+          return;
+        }
         setError(`${tr("Could not load your data")}: ${error?.message ?? tr("unknown error")}`);
         setLoadFailed(true);
         return;
       }
-      const meta = (auth.user.user_metadata ?? {}) as { full_name?: string };
-      setData({ user: { id: auth.user.id, email: auth.user.email ?? "", name: (meta.full_name ?? "").trim() }, ...rows });
+      setData({ user, ...rows });
     })();
 
     const { data: sub } = sb().auth.onAuthStateChange((event) => {
       if (event === "SIGNED_OUT") {
         setData(null);
+        setOutbox(null);
+        clearOfflineData();
         router.replace(afterSignOut);
         afterSignOut = "/login";
       }
     });
+    const onNet = () => outbox?.setOnline(navigator.onLine);
+    window.addEventListener("online", onNet);
+    window.addEventListener("offline", onNet);
     return () => {
       cancelled = true;
       sub.subscription.unsubscribe();
+      window.removeEventListener("online", onNet);
+      window.removeEventListener("offline", onNet);
+      setOutbox(null);
     };
   }, [router]);
+
+  // Keep a copy of what's on screen in this browser, so the app opens offline.
+  useEffect(() => {
+    if (!data) return;
+    const id = setTimeout(() => writeSnapshot(data.user.id, data.events, data.journal), 800);
+    return () => clearTimeout(id);
+  }, [data]);
 
   const fail = useCallback((what: string, err: DbError) => {
     setError(`${tr(what)}: ${err?.message ?? tr("unknown error")}`);
@@ -304,24 +425,33 @@ export function DataProvider({ children }: { children: ReactNode }) {
       // Repeating task: one task per matching day, all saved together.
       if (e.kind === "tasks" && e.repeat && repeatUntil) {
         const dates = repeatDates(date, e.repeat, repeatUntil);
-        const temps = dates.map((d) => ({ ...e, id: `temp-${crypto.randomUUID()}`, date: d }));
-        const tempIds = new Set(temps.map((x) => x.id));
-        patchEvents((list) => [...list, ...temps]);
-        const { events, error } = await insertTasks(dates, e);
-        patchEvents((list) => [...list.filter((x) => !tempIds.has(x.id)), ...(events ?? [])]);
-        if (error || !events) return fail("Could not save", error);
-        if (events.length > 1) toast({ message: tr("Added {n} repeats of “{title}”", { n: events.length, title: short(e.title) }), tone: "success" });
+        const made = newTaskRows(dates, e);
+        const ids = new Set(made.map((x) => x.local.id));
+        patchEvents((list) => [...list, ...made.map((x) => x.local)]);
+        const res = await send({ kind: "insert", table: "tasks", rows: made.map((x) => x.row) });
+        if (res.error) {
+          patchEvents((list) => list.filter((x) => !ids.has(x.id)));
+          return fail("Could not save", res.error);
+        }
+        if (res.data?.length) {
+          const saved = new Map(res.data.map((r) => [r.id as string, taskToEvent(r as TableRow<"tasks">)]));
+          patchEvents((list) => list.map((x) => saved.get(x.id) ?? x));
+        }
+        if (made.length > 1) toast({ message: tr("Added {n} repeats of “{title}”", { n: made.length, title: short(e.title) }), tone: "success" });
         return;
       }
-      const tempId = `temp-${crypto.randomUUID()}`;
-      patchEvents((list) => [...list, { ...e, id: tempId, date }]);
-      const { event, error } = await insertEvent(date, e);
-      if (error || !event) {
-        patchEvents((list) => list.filter((x) => x.id !== tempId));
-        fail("Could not save", error);
+      const { table, row, local } = newRow(date, e);
+      patchEvents((list) => [...list, local]);
+      const res = await send({ kind: "insert", table, rows: [row] });
+      if (res.error) {
+        patchEvents((list) => list.filter((x) => x.id !== local.id));
+        fail("Could not save", res.error);
         return;
       }
-      patchEvents((list) => list.map((x) => (x.id === tempId ? event : x)));
+      if (res.data?.[0]) {
+        const event = rowToEvent(table, res.data[0]);
+        patchEvents((list) => list.map((x) => (x.id === local.id ? event : x)));
+      }
     },
     [patchEvents, fail],
   );
@@ -343,10 +473,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         );
         const results = await Promise.all([
           Object.keys(shared).length
-            ? sb().from("tasks").update(taskColumns(shared)).eq("series_id", seriesId).gte("date", ev.date)
+            ? send({ kind: "update-series", seriesId, fromDate: ev.date, cols: taskColumns(shared) })
             : Promise.resolve({ error: null }),
           newDate !== undefined || patch.done !== undefined
-            ? sb().from("tasks").update(taskColumns({ date: newDate, done: patch.done })).eq("id", id)
+            ? send({ kind: "update", table: "tasks", id, cols: taskColumns({ date: newDate, done: patch.done }) })
             : Promise.resolve({ error: null }),
         ]);
         const error = results.find((r) => r.error)?.error;
@@ -408,7 +538,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!ev || ev.kind !== "tasks" || id.startsWith("temp-")) return;
       const done = !ev.done;
       patchEvents((list) => list.map((x) => (x.id === id ? { ...x, done } : x)));
-      const { error } = await sb().from("tasks").update({ done }).eq("id", id);
+      const { error } = await send({ kind: "update", table: "tasks", id, cols: { done } });
       if (error) {
         patchEvents((list) => list.map((x) => (x.id === id ? { ...x, done: !done } : x)));
         fail("Could not update task", error);
@@ -492,9 +622,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       if (!data) return;
       const previous = data.journal[date];
       setData((d) => (d ? { ...d, journal: { ...d.journal, [date]: { ...d.journal[date], mood } } } : d));
-      const { error } = await sb()
-        .from("journal_entries")
-        .upsert({ user_id: data.user.id, date, mood }, { onConflict: "user_id,date" });
+      const { error } = await send({ kind: "journal", date, cols: { user_id: data.user.id, mood } });
       if (error) {
         setData((d) => {
           if (!d) return d;
@@ -523,9 +651,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const saveJournalText = useCallback<VellumicStore["saveJournalText"]>(
     async (date, content) => {
       if (!userId) return false;
-      const { error } = await sb()
-        .from("journal_entries")
-        .upsert({ user_id: userId, date, content: content || null }, { onConflict: "user_id,date" });
+      const { error } = await send({ kind: "journal", date, cols: { user_id: userId, content: content || null } });
       if (error) {
         fail("Could not save journal", error);
         return false;
@@ -536,7 +662,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const deleteAllData = useCallback<VellumicStore["deleteAllData"]>(async () => {
+    if (needsConnection()) return false;
     await flushDeletes();
+    await outbox?.flush();
     // Row-level security limits these deletes to the signed-in user's own rows.
     const results = await Promise.all([
       userId ? removeAllAttachments(userId) : Promise.resolve({ error: null }),
@@ -575,9 +703,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
           return { ...d, journal: { ...d.journal, [date]: entry } };
         });
       apply(path);
-      const { error } = await sb()
-        .from("journal_entries")
-        .upsert({ user_id: userId, date, image_path: path }, { onConflict: "user_id,date" });
+      const { error } = await send({ kind: "journal", date, cols: { user_id: userId, image_path: path } });
       if (error) {
         apply(previous);
         fail("Could not save photo", error);
@@ -590,7 +716,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const deleteAccount = useCallback<VellumicStore["deleteAccount"]>(async () => {
-    if (!userId) return false;
+    if (!userId || needsConnection()) return false;
     await flushDeletes();
     const files = await removeAllAttachments(userId);
     if (files.error) {
@@ -623,7 +749,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   );
 
   const loadSampleData = useCallback<VellumicStore["loadSampleData"]>(async () => {
-    if (!data || !todayKey) return;
+    if (!data || !todayKey || needsConnection()) return;
     const sample = makeMockData(todayKey);
     const pick = (kind: EventKind) => sample.events.filter((e) => e.kind === kind);
 
@@ -663,15 +789,25 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, [data, todayKey, fail]);
 
   const reload = useCallback<VellumicStore["reload"]>(async () => {
+    // Waiting offline changes go first, so the reload doesn't hide them.
+    if (outbox?.snapshot.pending && navigator.onLine) await outbox.flush();
+    if (outbox?.snapshot.pending) return false; // still offline: keep what's on screen
     const { data: rows, error } = await loadAll();
     if (error || !rows) {
-      fail("Could not reload data", error);
+      if (!isNetworkError(error, navigator.onLine)) fail("Could not reload data", error);
       return false;
     }
     setData((d) => (d ? { ...d, ...rows } : d));
     dataChanged();
     return true;
   }, [fail]);
+
+  useEffect(() => {
+    reloadAfterSync = reload;
+    return () => {
+      reloadAfterSync = null;
+    };
+  }, [reload]);
 
   const value = useMemo<VellumicStore | null>(
     () =>
@@ -749,5 +885,7 @@ let flushBeforeSignOut: (() => Promise<void>) | null = null;
 /** Sign out and go to the login page. */
 export async function signOut() {
   await flushBeforeSignOut?.();
+  // Send changes made offline before the session (and this browser's copy) goes away.
+  if (outbox?.snapshot.pending && navigator.onLine) await outbox.flush();
   await sb().auth.signOut();
 }

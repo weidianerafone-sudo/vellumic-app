@@ -1505,4 +1505,16 @@ export const ID: Record<string, string> = {
   "Used by the calendar, date pickers, week strips, habits and charts.": "Dipakai di kalender, pemilih tanggal, baris minggu, kebiasaan, dan grafik.",
   "How times are shown everywhere in Vellumic.": "Cara jam ditampilkan di seluruh Vellumic.",
   "Decides when a new day starts, the “now” line and reminder times. Times you saved stay as you typed them.": "Menentukan kapan hari baru dimulai, garis “sekarang”, dan waktu pengingat. Jam yang sudah kamu simpan tetap seperti yang kamu ketik.",
+  // Offline mode
+  "For offline use, the app keeps a copy of your calendar and journal, and any changes made without a connection, in your browser's local storage until they are synced. This copy stays on your device and is removed when you sign out.": "Agar bisa dipakai offline, aplikasi menyimpan salinan kalender dan jurnalmu, serta perubahan yang dibuat tanpa koneksi, di penyimpanan lokal browser sampai disinkronkan. Salinan ini tetap di perangkatmu dan dihapus saat kamu keluar.",
+  "Offline · changes are saved on this device": "Offline · perubahan disimpan di perangkat ini",
+  "All changes saved": "Semua perubahan tersimpan",
+  "Offline · 1 change waiting": "Offline · 1 perubahan menunggu",
+  "Offline · {n} changes waiting": "Offline · {n} perubahan menunggu",
+  "Syncing 1 change…": "Menyinkronkan 1 perubahan…",
+  "Syncing {n} changes…": "Menyinkronkan {n} perubahan…",
+  "You're offline. Try again when you're connected.": "Kamu sedang offline. Coba lagi saat sudah terhubung.",
+  "Synced 1 change made offline": "1 perubahan saat offline sudah disinkronkan",
+  "Synced {n} changes made offline": "{n} perubahan saat offline sudah disinkronkan",
+  "{n} offline changes could not be saved: {reason}": "{n} perubahan offline tidak bisa disimpan: {reason}",
 };

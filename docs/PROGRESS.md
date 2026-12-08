@@ -133,3 +133,12 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - **Metadata**: one place for site name/description/address (`src/lib/site.ts`); title template "`%s · Vellumic`" (page titles shortened); `metadataBase`; canonical links on the public pages; private pages carry `noindex, nofollow`; keywords in EN and ID.
 - The proxy lets robots.txt, sitemap.xml and the share image load without signing in.
 - Site address: `NEXT_PUBLIC_SITE_URL` if set (custom domain), otherwise Vercel's production address, otherwise localhost.
+
+### 15. Offline mode — done (core data)
+- **Outbox** (`src/lib/offline.ts`): every change to tasks, logs, archive items and the journal goes through one ordered queue saved in this browser. Online it is sent at once; without a connection it waits and is sent automatically when the connection returns (also retried every 20 s). New items get their id in the browser, so later edits/deletes of an item made offline work. The queue is squashed before sending (journal typing merges, edits fold into a waiting insert, insert+delete cancel out). A resend after a lost answer is detected (duplicate key = already saved). Refused changes are reported in a toast.
+- **Offline copy**: the last data on screen is kept per user in local storage; when the app starts without a connection it opens that copy (sign-in is read from the browser's session). Signing out flushes waiting changes (if online) and wipes the copy and the queue. Privacy policy updated.
+- **Service worker** (`public/sw.js`, cache `vellumic-app-v3`): pages and page data network-first with the saved copy offline; built code cache-first; API/sign-in/database never cached. Only active in production builds.
+- **Status pill** (`src/components/shell/SyncStatus.tsx`): "Offline · N changes waiting", "Syncing N changes…", then "All changes saved". Top centre on phones, bottom left on larger screens.
+- Need a connection (and say so): delete all data, delete account, sample data, photo uploads, Life Lab, habits/goals and tag changes.
+- Tests: `src/lib/offline.test.ts` (network-error detection, squashing, ordered sending, parking offline + syncing, connection drop mid-send, refused change).
+- Not tested end-to-end here (needs a signed-in account and a production build); logic covered by unit tests, pill checked in the browser.
