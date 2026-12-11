@@ -158,3 +158,16 @@ Tests: `npm test` (Vitest, `src/lib/lab.test.ts`, 19 tests).
 - **Filter chips** under the search: by category and by the most-used tags (with counts), plus "Clear filters".
 - **"Your archive at a glance"** panel: items saved per month for the last 12 months, this year's total, day streak, a category bar (click a category to filter) and **Surprise me** (opens a random item).
 - Helpers + tests: `src/lib/archive-stats.ts` / `.test.ts`.
+
+### Extra: Scheduled alerts — done
+- Reminders page → "Scheduled alerts": date + time, repeat (none/daily/weekdays/weekly/monthly), screen-only or sound + screen, banner/card/full-screen style.
+- Opening sound: 4 built-in tones (Web Audio) or an uploaded MP3/WAV/OGG (≤3 MB, ≤30 s, kept in IndexedDB; unused files are pruned).
+- AI voice: device speech synthesis reads title + message (voice + speed choice, prefers natural voices, ID/EN).
+- Test button previews the real alert; snooze 5 min, mute, "Tap to play sound" when the browser blocks autoplay; Escape/Tab handled.
+- Missed alerts (tab was closed) show a "Missed alert" notice once. Alerts only fire while a Vellumic tab is open.
+- Per user, no admin role (chosen by the owner). Privacy policy mentions on-device storage.
+
+### Extra: Phone polish audit — done
+- No sideways scrolling at 375px on welcome, login, privacy and all app pages.
+- Touch screens: every button/link gets a taller invisible tap area (globals.css), plus bigger targets on the EN/ID pill, footer links, login links and privacy contents.
+- Fixed switch knobs drawn outside their track (alerts + reminders).

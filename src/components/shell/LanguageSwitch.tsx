@@ -24,7 +24,8 @@ export function LanguageSwitch({ size = "sm", className }: { size?: "sm" | "md";
           onClick={() => setLang(l.id)}
           className={cn(
             "rounded-full font-bold transition-colors",
-            size === "sm" ? "h-7 px-2.5 text-[11px]" : "h-9 px-4 text-sm",
+            // Small pills get a bigger invisible tap area (about 44px tall).
+            size === "sm" ? "relative h-7 px-2.5 text-[11px] after:absolute after:-inset-y-2 after:inset-x-0" : "h-9 px-4 text-sm",
             lang === l.id ? "bg-brand text-on-brand" : "text-muted hover:text-ink",
           )}
         >

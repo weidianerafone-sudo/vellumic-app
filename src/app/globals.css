@@ -227,3 +227,20 @@ body {
   40% { transform: rotate(-6deg); }
   50% { transform: rotate(3deg); }
 }
+
+/*
+ * Touch screens: every button and link gets a taller invisible tap area (8px above and below),
+ * so small chips and text links are easy to hit with a finger. Only vertical, so it can never
+ * cause sideways scrolling. :where() keeps specificity at zero: any element's own positioning
+ * or ::after styles still win.
+ */
+@media (pointer: coarse) {
+  :where(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="switch"], summary) {
+    position: relative;
+  }
+  :where(button, a[href], [role="button"], [role="tab"], [role="radio"], [role="switch"], summary)::after {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+}

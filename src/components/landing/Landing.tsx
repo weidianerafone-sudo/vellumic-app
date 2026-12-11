@@ -305,7 +305,7 @@ export function Landing() {
                     "Every row is locked to your account, photos are stored privately, and you can export or permanently delete everything from Settings.",
                   )}
                 </p>
-                <Link href="/privacy" className="mt-6 inline-flex items-center gap-1.5 text-sm font-bold underline-offset-4 hover:underline">
+                <Link href="/privacy" className="-mb-3 mt-3 inline-flex items-center gap-1.5 py-3 text-sm font-bold underline-offset-4 hover:underline">
                   {t("Read the privacy policy")} <ArrowRight className="size-4" />
                 </Link>
               </div>
@@ -352,10 +352,10 @@ export function Landing() {
             Vellumic
           </span>
           <div className="flex items-center gap-4 font-semibold">
-            <Link href="/privacy" className="hover:text-ink">
+            <Link href="/privacy" className="-my-3 inline-block py-3 hover:text-ink">
               {t("Privacy")}
             </Link>
-            <Link href="/login" className="hover:text-ink">
+            <Link href="/login" className="-my-3 inline-block py-3 hover:text-ink">
               {t("Sign in")}
             </Link>
           </div>

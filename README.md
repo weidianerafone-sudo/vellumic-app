@@ -24,6 +24,7 @@ A calm personal workspace: an interactive **calendar** for tasks and daily logs,
 - Calendar settings: week start, 12/24-hour time, time zone
 - Offline mode: changes made without a connection wait on the device and sync automatically
 - Habits & goals, reminders (in-app and Web Push), calendar subscription link
+- Scheduled alerts on the Reminders page: pick a date and time, a built-in or uploaded sound (MP3/WAV/OGG, up to 3 MB and 30 s), an optional AI voice that reads the message (device speech), screen-only or sound + screen, and a banner, card or full-screen style, with Test, snooze and mute. Alerts and sound files stay in the browser and fire while a Vellumic tab is open.
 - SEO: share image, `robots.txt`, `sitemap.xml`; private pages are `noindex`
 
 Live: https://vellumic-app.vercel.app

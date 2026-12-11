@@ -308,7 +308,7 @@ const SignIn1 = () => {
                   <button
                     type="button"
                     onClick={() => switchMode("forgot")}
-                    className="-mt-1 self-end text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
+                    className="relative after:absolute after:-inset-x-1 after:-inset-y-3 -mt-1 self-end text-xs font-semibold text-muted underline-offset-2 hover:text-ink hover:underline"
                   >
                     {t("Forgot password?")}
                   </button>
@@ -330,7 +330,7 @@ const SignIn1 = () => {
               </button>
               <p className="text-center text-xs text-muted">
                 {isForgot ? (
-                  <button type="button" onClick={() => switchMode("signin")} className="inline-flex items-center gap-1 font-semibold text-brand underline-offset-2 hover:underline">
+                  <button type="button" onClick={() => switchMode("signin")} className="relative after:absolute after:-inset-x-1 after:-inset-y-3 inline-flex items-center gap-1 font-semibold text-brand underline-offset-2 hover:underline">
                     <ArrowLeft className="size-3.5" /> {t("Back to sign in")}
                   </button>
                 ) : (
@@ -339,7 +339,7 @@ const SignIn1 = () => {
                     <button
                       type="button"
                       onClick={() => switchMode(isSignUp ? "signin" : "signup")}
-                      className="font-semibold text-brand underline-offset-2 hover:underline"
+                      className="relative after:absolute after:-inset-x-1 after:-inset-y-3 font-semibold text-brand underline-offset-2 hover:underline"
                     >
                       {isSignUp ? t("Sign in") : t("Sign up, it's free!")}
                     </button>
@@ -367,7 +367,7 @@ const SignIn1 = () => {
         </ul>
         <p className="mt-6 text-xs text-muted">
           {t("By continuing you agree to our")}{" "}
-          <Link href="/privacy" className="font-semibold text-ink underline-offset-2 hover:underline">
+          <Link href="/privacy" className="relative after:absolute after:-inset-x-1 after:-inset-y-3 font-semibold text-ink underline-offset-2 hover:underline">
             {t("Privacy Policy")}
           </Link>
           .

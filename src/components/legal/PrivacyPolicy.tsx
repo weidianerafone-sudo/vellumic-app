@@ -98,7 +98,7 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
             <ol className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
               {TOC.map(([id, label], i) => (
                 <li key={id}>
-                  <a href={`#${id}`} className="flex gap-2 rounded-md py-0.5 hover:underline">
+                  <a href={`#${id}`} className="flex gap-2 rounded-md py-2 hover:underline sm:py-0.5">
                     <span className="w-5 shrink-0 tabular-nums text-muted">{i + 1}.</span>
                     {t(label)}
                   </a>
@@ -301,7 +301,7 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
 
           <footer className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6 text-sm">
             <span className="text-muted">© 2026 Vellumic</span>
-            <Link href="/" className="font-semibold hover:underline">
+            <Link href="/" className="-my-3 inline-block py-3 font-semibold hover:underline">
               {t("Back to Vellumic")} →
             </Link>
           </footer>
