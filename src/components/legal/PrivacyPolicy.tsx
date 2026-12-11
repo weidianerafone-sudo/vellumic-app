@@ -225,6 +225,11 @@ export function PrivacyPolicy({ contactEmail }: { contactEmail: string }) {
                   "For offline use, the app keeps a copy of your calendar and journal, and any changes made without a connection, in your browser's local storage until they are synced. This copy stays on your device and is removed when you sign out.",
                 )}
               </p>
+              <p>
+                {t(
+                  "Scheduled alerts and any sound files you upload for them are saved only in this browser (local storage and IndexedDB) and are never sent to our servers. The voice that reads an alert aloud uses your device's own speech feature.",
+                )}
+              </p>
             </Section>
 
             <Section id="security" n={7} title={title(6)}>

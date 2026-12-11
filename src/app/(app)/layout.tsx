@@ -10,6 +10,7 @@ import { ReminderScheduler } from "@/components/reminders/ReminderScheduler";
 import { Toaster } from "@/lib/toast";
 import { CommandLayer } from "@/components/shell/CommandPalette";
 import { SyncStatus } from "@/components/shell/SyncStatus";
+import { AlertLayer } from "@/components/alerts/AlertLayer";
 
 /** Shared app shell: icon rail on the left (bottom tab bar on phones). */
 export default function AppLayout({ children }: LayoutProps<"/">) {
@@ -30,6 +31,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             <CommandLayer />
             {/* Phones: top centre. Larger screens: bottom left, next to the icon rail. */}
             <SyncStatus className="inset-x-0 top-[max(0.5rem,env(safe-area-inset-top))] md:inset-x-auto md:left-28 md:top-auto md:bottom-7" />
+            <AlertLayer />
             <Toaster />
           </TagsProvider>
         </GoalsProvider>

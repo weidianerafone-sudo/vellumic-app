@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { AlertsCard } from "@/components/alerts/AlertsCard";
 import { addDays, fromKey, toKey, type DateKey } from "@/lib/dates";
 import { currentLocale, useT, type T } from "@/lib/i18n";
 import { useVellumicData, type VellumicStore } from "@/lib/data-store";
@@ -145,6 +146,8 @@ export function RemindersScreen({ store }: { store: VellumicStore }) {
           </div>
 
           <QuickAdd todayKey={todayKey} onAdd={(date, input) => store.addEvent(date, input)} />
+
+          <AlertsCard todayKey={todayKey} />
 
           {overdue.length > 0 && (
             <Section icon={AlarmClock} title={t("Overdue")} count={overdue.length} tone="alert">
@@ -506,7 +509,7 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
     >
       <span
         className={cn(
-          "absolute top-0.5 size-5 rounded-full bg-surface shadow transition-transform",
+          "absolute left-0 top-0.5 size-5 rounded-full bg-surface shadow transition-transform",
           checked ? "translate-x-[22px]" : "translate-x-0.5",
         )}
       />
